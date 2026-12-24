@@ -9,6 +9,7 @@
 - Ocho especies: hiedra, acederilla, lengua de ciervo y cárice; cactus de bola, cactus columnar, echeveria y haworthia. Las suculentas guardan agua, transpiran de noche y se pudren con el aire saturado.
 - Tres biomas al crear un ecosistema (tropical, templado y árido), cada uno con su demostración y sus especies por delante en la biblioteca.
 - La tapa se abre en la escena según la ventilación.
+- Calibración: se anotan o importan lecturas de un terrario real y el modelo se ajusta a ellas. Enseña el error antes y después, y se puede retirar.
 
 ### Cambiado
 - Los proyectos pasan al formato 4. Los anteriores se convierten al abrirlos y conservan su ecosistema.

@@ -6,6 +6,7 @@ import { startSimulation, useStudio } from '@/state/studio'
 import { EcosystemPanel } from '@/ui/EcosystemPanel'
 import { EditorStatus } from '@/ui/EditorStatus'
 import { focusPanel } from '@/ui/focus'
+import { CalibrationDialog } from '@/ui/calibration/CalibrationDialog'
 import { HistoryDialog } from '@/ui/history/HistoryDialog'
 import { Library } from '@/ui/library/Library'
 import { ProjectionDialog } from '@/ui/projection/ProjectionDialog'
@@ -39,6 +40,7 @@ export function App() {
   const [projectsOpen, setProjectsOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [projectionOpen, setProjectionOpen] = useState(false)
+  const [calibrationOpen, setCalibrationOpen] = useState(false)
   const setObserving = useStudio((s) => s.setObserving)
 
   const [ready, setReady] = useState(false)
@@ -100,12 +102,13 @@ export function App() {
       {projectsOpen && <ProjectsDialog onClose={() => setProjectsOpen(false)} />}
       {historyOpen && inStudio && <HistoryDialog onClose={() => setHistoryOpen(false)} />}
       {projectionOpen && inStudio && <ProjectionDialog onClose={() => setProjectionOpen(false)} />}
+      {calibrationOpen && inStudio && <CalibrationDialog onClose={() => setCalibrationOpen(false)} />}
       <div ref={chrome} inert={observing} hidden={!inStudio} className="max-studio:pointer-events-none max-studio:absolute max-studio:inset-0 max-studio:z-10 max-studio:flex max-studio:flex-col max-studio:gap-2 max-studio:p-2">
         <TopBar observeButton={observeButton} onOpenProjects={() => setProjectsOpen(true)} onResetCamera={() => scene.current?.resetCamera()} />
         <EditorStatus />
         <div data-chrome="bottom" className="studio:contents mt-auto grid min-h-0 grid-cols-2 grid-rows-[minmax(0,1fr)_auto] gap-2">
           <Library />
-          <EcosystemPanel onOpenProjection={() => setProjectionOpen(true)} />
+          <EcosystemPanel onOpenProjection={() => setProjectionOpen(true)} onOpenCalibration={() => setCalibrationOpen(true)} />
         </div>
         <TimeBar onOpenHistory={() => setHistoryOpen(true)} />
       </div>

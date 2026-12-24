@@ -1,5 +1,6 @@
 import { clamp, clamp01, fbm2 } from '@/core/math'
 import { hash32 } from '@/core/rng'
+import { type CalibrationFactors, NEUTRAL } from '@/domain/calibration'
 import { airVolume, CONTAINERS, footprintHalfExtent, interiorRadiusAt } from '@/domain/containers'
 import { SPECIES, type SpeciesSpec } from '@/domain/species'
 import { reliefAt, substrateThickness, surfaceHeight } from '@/domain/terrain'
@@ -54,6 +55,8 @@ export interface Grid {
   z: Float64Array
   surface: Float64Array
   capacity: Float64Array
+  /** Correcciones del modelo para este terrario. */
+  factors: CalibrationFactors
   /** Nutrientes y materia orgánica iniciales por celda. */
   initialNutrients: Float64Array
   initialOrganic: Float64Array
@@ -367,7 +370,7 @@ function buildGrid(design: DioramaDesign): Grid {
     if (capacity[c] <= 0) bareArea += cellArea
   }
   return {
-    cellSize, cellArea, active, isActive, rim, x, z, surface, capacity, initialNutrients, initialOrganic, woodLitter,
+    factors: design.calibration?.fit?.factors ?? NEUTRAL, cellSize, cellArea, active, isActive, rim, x, z, surface, capacity, initialNutrients, initialOrganic, woodLitter,
     objectTransmission, exposed, pondCover, edgeWeight, rainWeight, drawFraction,
     linkA: Int32Array.from(linkA), linkB: Int32Array.from(linkB), linkDrop: Float64Array.from(linkDrop),
     plants, rootCell: Int32Array.from(rootCell), rootWeight: Float64Array.from(rootWeight),

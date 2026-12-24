@@ -125,7 +125,20 @@ function SoilFauna() {
   )
 }
 
-export function EcosystemPanel({ onOpenProjection }: { onOpenProjection: () => void }) {
+function CalibrationStatus({ onOpen }: { onOpen: () => void }) {
+  const calibration = useStudio((s) => s.design.calibration)
+  const readings = calibration?.readings.length ?? 0
+  return (
+    <div>
+      <p className="mb-3 text-[15px] text-muted">
+        {calibration?.fit ? 'Este terrario usa un modelo ajustado a mediciones reales.' : readings ? `Hay ${readings === 1 ? 'una lectura anotada' : `${readings} lecturas anotadas`} sin usar todavía.` : '¿Tienes un terrario de verdad? El modelo puede ajustarse a lo que midas en él.'}
+      </p>
+      <button type="button" onClick={onOpen} className="h-10 rounded-md border border-line px-4 font-bold hover:border-muted active:translate-y-px">Calibrar</button>
+    </div>
+  )
+}
+
+export function EcosystemPanel({ onOpenProjection, onOpenCalibration }: { onOpenProjection: () => void; onOpenCalibration: () => void }) {
   const mode = useStudio((s) => s.mode)
   const setMode = useStudio((s) => s.setMode)
   return (
@@ -154,6 +167,7 @@ export function EcosystemPanel({ onOpenProjection }: { onOpenProjection: () => v
           {mode === 'ecosystem' && <Section title="Cuidados"><div className="grid gap-4"><Watering /><Fertilizing /><Environment /></div></Section>}
           <Section title="Fauna del suelo"><SoilFauna /></Section>
           <Section title="Vegetación"><Vegetation /></Section>
+          <Section title="Mediciones reales"><CalibrationStatus onOpen={onOpenCalibration} /></Section>
         </>
       )}
     </Panel>

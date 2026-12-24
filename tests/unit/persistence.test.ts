@@ -43,6 +43,17 @@ const withoutModes = (old: any) => {
 }
 
 describe('formato de proyecto', () => {
+  it('la calibración se guarda entera y no se aceptan ajustes imposibles', () => {
+    const original = sample(1)
+    const error = { temperature: 0.4, humidity: 0.03, soil: null }
+    const factors = { warming: 1.6, evaporation: 0.8, leakage: 3, roomOffset: -1 }
+    original.design = { ...original.design, calibration: { readings: [{ minutes: 29_000_000, temperature: 21, humidity: 0.8, soil: null, water: 0.1 }], fit: { factors, before: error, after: error, readings: 12 } } }
+    const text = serializeProject(original)
+    expect(load(text).project.design).toEqual(original.design)
+    expect(() => load(text.replace('"warming":1.6', '"warming":900'))).toThrow()
+    expect(() => load(text.replace('"minutes":29000000', '"minutes":"ayer"'))).toThrow()
+  })
+
   it('guardar y cargar conserva todo, y el futuro es idéntico (§16.11)', () => {
     const original = sample(12)
     applyEcoAction(original.eco, original.design, { type: 'water', liters: 0.1 })

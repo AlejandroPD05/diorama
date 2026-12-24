@@ -285,7 +285,22 @@ costumbre de riego de las dos últimas semanas: la separación media entre riego
 cantidad media. Los riegos de una misma media jornada cuentan como uno, y tras un único riego se suponen siete días.
 Plazo de 1 a 30 días.
 
-## 10. Límites conocidos
+## 10. Calibración con mediciones reales
+
+`src/ecology/calibration.ts`. A partir de lecturas fechadas de temperatura, humedad del aire, humedad del sustrato y riegos, busca cuatro factores:
+
+| Factor | Dónde actúa | Neutro | Rango |
+| --- | --- | --- | --- |
+| `warming` | Multiplica `GREENHOUSE_GAIN` y `SOIL_SUN_GAIN` | 1 | 0,2–5 |
+| `evaporation` | Multiplica `SOIL_CONDUCTANCE` y la transpiración | 1 | 0,2–5 |
+| `leakage` | Multiplica la apertura efectiva: `(apertura + 0,005) · f − 0,005` | 1 | 0,1–40 |
+| `roomOffset` | Se suma a la temperatura de la sala | 0 °C | ±6 °C |
+
+Una copia del ecosistema se lleva a la hora y a los valores de las primeras mediciones y recorre las lecturas, riegos incluidos. El error de cada magnitud es la media cuadrática en unidades de 1 °C y 5 puntos de humedad; se suma una penalización de 0,03 por el cuadrado de lo que se aparta cada factor (en logaritmos). La búsqueda mueve los factores uno a uno, y evaporación y fugas también juntas, agrandando el paso si mejora y reduciéndolo si no. Es determinista y se hace en un hilo aparte.
+
+Hacen falta seis mediciones que abarquen un día; se usan como mucho las tres últimas semanas. Si la mejora no llega al 3 %, se dice y no se ofrece aplicarla. Evaporación y fugas son difíciles de separar sin lecturas del sustrato o con la tapa cerrada: el ajuste puede acertar en las gráficas repartiendo el efecto de otra forma. La primera lectura es el punto de partida y no cuenta en el error.
+
+## 11. Límites conocidos
 
 - Las proyecciones no prevén lo que hará el usuario fuera del plan: colocar plantas, abonar o cambiar otra condición.
 

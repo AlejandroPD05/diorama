@@ -6,6 +6,7 @@
  */
 
 import type { BiomeId } from './biomes'
+import type { Calibration } from './calibration'
 
 export type ContainerKind = 'dome' | 'sphere' | 'cylinder' | 'box'
 export type SubstrateMaterial = 'gravel' | 'sand' | 'organic' | 'soil'
@@ -92,6 +93,8 @@ export interface DioramaDesign {
   environment: EnvironmentSettings
   /** Semilla global de la simulación. */
   seed: number
+  /** Lecturas de un terrario real y el ajuste del modelo que sale de ellas. */
+  calibration?: Calibration
 }
 
 export const isPlant = (e: DioramaElement): e is PlantElement => e.category === 'plant' || e.category === 'moss'

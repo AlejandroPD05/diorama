@@ -39,6 +39,12 @@ for (const theme of ['clara', 'oscura'] as const) {
     expect.soft(await audit(page), 'proyecciones').toEqual([])
     await page.keyboard.press('Escape')
 
+    await page.getByRole('button', { name: 'Calibrar' }).click()
+    await page.getByLabel('Temperatura (°C)').fill('21')
+    await page.getByRole('button', { name: 'Anotar' }).click()
+    expect.soft(await audit(page), 'calibración').toEqual([])
+    await page.keyboard.press('Escape')
+
     await page.getByRole('button', { name: 'Creativo' }).click()
     expect.soft(await audit(page), 'creativo').toEqual([])
   })

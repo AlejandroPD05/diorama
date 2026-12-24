@@ -68,3 +68,5 @@
 | D64 | El bioma solo decide el arranque y el orden de la biblioteca | Nada impide un helecho en el desierto: el modelo ya enseña lo que pasa |
 | D65 | Las suculentas alargan la turgencia en vez de guardar litros | Un depósito por planta obligaría a rehacer el balance de agua. El efecto visible es el mismo |
 | D66 | La tapa se mueve con la ventilación | Una apertura del 100 % con la tapa dibujada cerrada contradecía al modelo |
+| D67 | La calibración corrige cuatro factores, no los parámetros de cada planta | Con un termohigrómetro no se puede saber más. Una penalización suave deja como estaba lo que las lecturas no aclaran |
+| D68 | Las lecturas y el ajuste forman parte del diseño | Se guardan, exportan y deshacen con lo demás, y el motor sigue siendo determinista |

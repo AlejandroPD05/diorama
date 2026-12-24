@@ -29,11 +29,11 @@ export const vaporPressure = (state: EcoState, grid: Grid): number =>
 
 // ---------------------------------------------------------------------------- Temperatura
 
-export const roomTemperatureAt = (minutes: number, env: EnvironmentSettings): number =>
-  env.roomTemperature + env.temperatureSwing * Math.cos(2 * Math.PI * ((minutes % MINUTES_PER_DAY) / MINUTES_PER_DAY - ROOM_WARMEST_HOUR / 24))
+export const roomTemperatureAt = (minutes: number, env: EnvironmentSettings, offset = 0): number =>
+  env.roomTemperature + offset + env.temperatureSwing * Math.cos(2 * Math.PI * ((minutes % MINUTES_PER_DAY) / MINUTES_PER_DAY - ROOM_WARMEST_HOUR / 24))
 
-const airTarget = (room: number, daylight: number, env: EnvironmentSettings) =>
-  room + GREENHOUSE_GAIN * daylight * (1 - clamp01(env.ventilation))
+const airTarget = (room: number, daylight: number, env: EnvironmentSettings, warming: number) =>
+  room + GREENHOUSE_GAIN * warming * daylight * (1 - clamp01(env.ventilation))
 
 function glassTarget(room: number, air: number, minutes: number, daylight: number, env: EnvironmentSettings): number {
   const night = smoothstep(0, 0.25, -sunElevation(minutes, env.photoperiod))
@@ -47,27 +47,31 @@ const SOIL_STEP = relaxation(SOIL_TAU_HOURS)
 /** Requiere `updateLight` del mismo instante. */
 export function updateTemperatures(state: EcoState, grid: Grid, env: EnvironmentSettings): void {
   const { cells, air } = state
-  const room = roomTemperatureAt(state.minutes, env)
+  const room = roomTemperatureAt(state.minutes, env, grid.factors.roomOffset)
   const dryness = 1 - air.humidity
-  air.temperature += (airTarget(room, state.daylight, env) - air.temperature) * AIR_STEP
+  air.temperature += (airTarget(room, state.daylight, env, grid.factors.warming) - air.temperature) * AIR_STEP
   state.glassTemperature += (glassTarget(room, air.temperature, state.minutes, state.daylight, env) - state.glassTemperature) * GLASS_STEP
   for (const c of grid.active) {
     const wet = Math.min(1, saturation(cells.soilWater[c], grid.capacity[c]))
-    const target = air.temperature + SOIL_SUN_GAIN * cells.light[c] - SOIL_EVAPORATIVE_COOLING * wet * dryness
+    const target = air.temperature + SOIL_SUN_GAIN * grid.factors.warming * cells.light[c] - SOIL_EVAPORATIVE_COOLING * wet * dryness
     cells.temperature[c] += (target - cells.temperature[c]) * SOIL_STEP
   }
 }
 
 /** Temperaturas de partida: régimen diario medio más la fase de la hora inicial. */
 export function initializeTemperatures(state: EcoState, grid: Grid, env: EnvironmentSettings): void {
-  const room = roomTemperatureAt(state.minutes, env)
-  state.air.temperature = airTarget(room, state.daylight, env)
+  const room = roomTemperatureAt(state.minutes, env, grid.factors.roomOffset)
+  state.air.temperature = airTarget(room, state.daylight, env, grid.factors.warming)
   state.glassTemperature = glassTarget(room, state.air.temperature, state.minutes, state.daylight, env)
   // El suelo va retrasado: se inicia a medio camino entre la media diaria y el aire actual.
-  for (const c of grid.active) state.cells.temperature[c] = (env.roomTemperature + state.air.temperature) / 2
+  for (const c of grid.active) state.cells.temperature[c] = (env.roomTemperature + grid.factors.roomOffset + state.air.temperature) / 2
 }
 
 // ---------------------------------------------------------------------------- Balance de vapor
+
+/** Ni la tapa mejor cerrada es hermética: las fugas también se multiplican, aunque la apertura indicada sea cero. */
+const GASKET = 0.005
+const leakyOpening = (opening: number, leakage: number) => leakage === 1 ? opening : Math.max(0, (opening + GASKET) * leakage - GASKET)
 
 /**
  * Intercambio de vapor de un paso: suelo, plantas, zonas de agua, cristal y habitación.
@@ -89,7 +93,7 @@ export function exchangeVapor(state: EcoState, grid: Grid, env: EnvironmentSetti
   let conductance = storage
   let supply = air.vapor
 
-  const soilBase = SOIL_CONDUCTANCE * grid.cellArea * DT_DAY * stirring
+  const soilBase = SOIL_CONDUCTANCE * grid.factors.evaporation * grid.cellArea * DT_DAY * stirring
   for (const c of grid.active) {
     const pressure = saturationPressure(cells.temperature[c])
     cellPressure[c] = pressure
@@ -109,7 +113,7 @@ export function exchangeVapor(state: EcoState, grid: Grid, env: EnvironmentSetti
     const leafArea = alive ? (p.size * g.scale) ** 2 : 0
     const lit = Math.min(1, canopyLight[i] / STOMATA_FULL_LIGHT)
     const stomata = alive ? (STOMATA_NIGHT + (1 - STOMATA_NIGHT) * (g.spec.nightStomata ? 1 - lit : lit)) * p.hydration : 0
-    const demand = (g.spec.waterUse * leafArea * stomata * DT_DAY) / TRANSPIRATION_VPD
+    const demand = (g.spec.waterUse * grid.factors.evaporation * leafArea * stomata * DT_DAY) / TRANSPIRATION_VPD
     for (let k = g.rootFrom; k < g.rootTo; k++) {
       const c = grid.rootCell[k]
       // La hoja transpira a una temperatura intermedia entre el aire y el suelo que tiene debajo.
@@ -137,8 +141,8 @@ export function exchangeVapor(state: EcoState, grid: Grid, env: EnvironmentSetti
   conductance += bare
   supply += bare * openPressure
 
-  const roomPressure = ROOM_HUMIDITY * saturationPressure(roomTemperatureAt(state.minutes, env))
-  const exchange = VENTILATION_CONDUCTANCE * ventilation * DT_DAY
+  const roomPressure = ROOM_HUMIDITY * saturationPressure(roomTemperatureAt(state.minutes, env, grid.factors.roomOffset))
+  const exchange = VENTILATION_CONDUCTANCE * leakyOpening(ventilation, grid.factors.leakage) * DT_DAY
   conductance += exchange
   supply += exchange * roomPressure
 

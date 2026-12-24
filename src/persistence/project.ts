@@ -1,4 +1,5 @@
 import { BIOME_IDS } from '@/domain/biomes'
+import { type Calibration, type CalibrationError, type CalibrationFactors, FACTOR_IDS, FACTOR_RANGE, MAGNITUDES, MAX_READINGS, type Reading } from '@/domain/calibration'
 import { CATALOG } from '@/domain/catalog'
 import { CONTAINERS } from '@/domain/containers'
 import { SPECIES } from '@/domain/species'
@@ -165,6 +166,36 @@ function readDesign(value: unknown): DioramaDesign {
       heldHumidity: environment.heldHumidity === null ? null : number(environment.heldHumidity, 'environment.heldHumidity', 0, 1),
     },
     seed: number(d.seed, 'design.seed'),
+    ...(d.calibration === undefined ? {} : { calibration: readCalibration(d.calibration) }),
+  }
+}
+
+function readCalibration(value: unknown): Calibration {
+  const c = record(value, 'design.calibration')
+  const items = list(c.readings, 'calibration.readings')
+  if (items.length > MAX_READINGS) throw new InvalidData('calibration.readings: demasiadas')
+  const maybe = (v: unknown, path: string, low: number, high: number) => (v === null ? null : number(v, path, low, high))
+  const readings = items.map((item, i): Reading => {
+    const path = `calibration.readings[${i}]`
+    const r = record(item, path)
+    return {
+      minutes: number(r.minutes, `${path}.minutes`, 0), temperature: maybe(r.temperature, `${path}.temperature`, -40, 80),
+      humidity: maybe(r.humidity, `${path}.humidity`, 0, 1), soil: maybe(r.soil, `${path}.soil`, 0, 1.5), water: maybe(r.water, `${path}.water`, 0, 50),
+    }
+  })
+  if (c.fit === null) return { readings, fit: null }
+  const fit = record(c.fit, 'calibration.fit')
+  const factors = record(fit.factors, 'calibration.fit.factors')
+  const error = (v: unknown, path: string) => {
+    const e = record(v, path)
+    return Object.fromEntries(MAGNITUDES.map((m) => [m, maybe(e[m], `${path}.${m}`, 0, 1000)])) as CalibrationError
+  }
+  return {
+    readings,
+    fit: {
+      factors: Object.fromEntries(FACTOR_IDS.map((id) => [id, number(factors[id], `calibration.fit.factors.${id}`, ...FACTOR_RANGE[id])])) as unknown as CalibrationFactors,
+      before: error(fit.before, 'calibration.fit.before'), after: error(fit.after, 'calibration.fit.after'), readings: number(fit.readings, 'calibration.fit.readings', 0),
+    },
   }
 }
 
