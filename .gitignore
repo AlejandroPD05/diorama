@@ -1,0 +1,11 @@
+node_modules
+dist
+*.tsbuildinfo
+test-results
+playwright-report
+.vite
+.env*
+!.env.example
+*.log
+.DS_Store
+.vitest

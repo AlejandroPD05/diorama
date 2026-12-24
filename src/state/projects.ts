@@ -1,0 +1,305 @@
+import { create } from 'zustand'
+import { createDemoDesign, DEMO_PLANT_SIZE } from '@/domain/demo'
+import { YOUNG_PLANT_SIZE } from '@/domain/extent'
+import { createEmptyDesign } from '@/domain/starter'
+import type { ContainerKind, DioramaDesign } from '@/domain/types'
+import { createEcoState } from '@/ecology'
+import { DEFAULT_VIEW_HOUR, type Mode, PROJECT_VERSION, START_MINUTES, type Project } from '@/persistence/project'
+import { ProjectStore, type ProjectEntry, type SaveFailure } from '@/persistence/store'
+import { useEditor } from './editor'
+import { commitTyping } from './keys'
+import type { Origin } from './preferences'
+import { clock, getEco, useStudio } from './studio'
+
+/** Lo que identifica al proyecto abierto; el contenido vivo está en el estudio y en el estado ecológico. */
+type Identity = Pick<Project, 'id' | 'createdAt' | 'revision' | 'origin' | 'plantSize' | 'thumbnail'>
+
+export type SaveStatus = 'saved' | 'dirty' | 'failed'
+
+/** Espera tras la última edición antes de guardar. */
+const EDIT_DELAY_MS = 1000
+/** Cada cuánto se guarda lo que solo ha cambiado por el paso del tiempo. */
+const EVOLUTION_INTERVAL_MS = 10_000
+export const MAX_NAME = 60
+
+export const projectStore = new ProjectStore(() => window.localStorage)
+
+let takeThumbnail: (() => string | undefined) | null = null
+/** La escena ofrece aquí su captura; el estado no conoce el lienzo. */
+export const provideThumbnail = (capture: (() => string | undefined) | null) => {
+  takeThumbnail = capture
+}
+
+interface ProjectsState {
+  screen: 'welcome' | 'studio'
+  current: Identity | null
+  /** Último proyecto usado, para ofrecer continuarlo. */
+  resumable: { id: string; name: string; day: number; thumbnail?: string } | null
+  /** Hay proyectos guardados, aunque alguno no se pueda leer. */
+  hasProjects: boolean
+  status: SaveStatus
+  failure: SaveFailure | null
+  savedAt: number | null
+  /** Contenido del diálogo de proyectos. Se lee al abrirlo, no se mantiene al día. */
+  entries: ProjectEntry[]
+  /** Error al abrir, copiar o renombrar otro proyecto. */
+  problem: string | null
+  createEmpty(container: ContainerKind, mode?: Mode): void
+  openDemo(): void
+  open(id: string): boolean
+  /** Vuelve al inicio tras guardar. Con `discard` sale aunque lo último no se haya podido guardar. */
+  goHome(discard?: boolean): void
+  save(): boolean
+  saveAsCopy(): void
+  refreshEntries(): void
+  duplicate(id: string): void
+  rename(id: string, name: string): void
+  remove(id: string): void
+  restart(): void
+}
+
+const studio = () => useStudio.getState()
+
+/** Minutos simulados en el último guardado: dice si el tiempo ha avanzado desde entonces. */
+let savedMinutes = 0
+
+function snapshotProject(identity: Identity): Project {
+  const { projectName, design, speed, paused, mode, viewHour } = studio()
+  return {
+    format: 'diorama', version: PROJECT_VERSION, ...identity, name: projectName, updatedAt: Date.now(),
+    clock: { speed, paused, queuedMinutes: clock.queuedMinutes }, design, mode, viewHour, eco: getEco(),
+  }
+}
+
+/** «Mi terrario», «Mi terrario 2»… */
+function freeName(base: string, entries: readonly ProjectEntry[]): string {
+  const taken = new Set(entries.map((e) => e.project?.name))
+  if (!taken.has(base)) return base
+  for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`
+}
+
+function build(name: string, origin: Origin, design: DioramaDesign, plantSize: number, paused: boolean, mode: Mode = 'ecosystem'): Project {
+  const now = Date.now()
+  return {
+    format: 'diorama', version: PROJECT_VERSION, id: crypto.randomUUID(), name, createdAt: now, updatedAt: now, revision: 0, origin, plantSize, mode, viewHour: DEFAULT_VIEW_HOUR,
+    clock: { speed: 1, paused, queuedMinutes: 0 }, design, eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize }),
+  }
+}
+
+const UNREADABLE = {
+  damaged: 'Este proyecto está dañado y no se puede abrir.',
+  newer: 'Este proyecto se guardó con una versión más reciente de DIORAMA. Recarga la página para actualizarla.',
+} as const
+
+const FAILURE_TEXT: Record<SaveFailure, string> = {
+  full: 'No queda espacio en el navegador. Elimina algún proyecto.',
+  unavailable: 'El navegador no permite guardar datos de esta página.',
+  conflict: 'Otra pestaña ha cambiado este proyecto.',
+}
+export const describeFailure = (f: SaveFailure) => FAILURE_TEXT[f]
+
+export const useProjects = create<ProjectsState>()((set, get) => {
+  /** Pone un proyecto en pantalla. */
+  const enter = (project: Project) => {
+    studio().load(project)
+    useEditor.getState().reset()
+    savedMinutes = project.eco.minutes
+    const { id, createdAt, revision, origin, plantSize, thumbnail } = project
+    set({ screen: 'studio', current: { id, createdAt, revision, origin, plantSize, thumbnail }, status: 'saved', failure: null, savedAt: revision ? project.updatedAt : null, problem: null })
+    projectStore.rememberLast(id)
+  }
+  const start = (project: Project) => {
+    enter(project)
+    get().save()
+  }
+  /** Escribe el proyecto abierto si hay algo nuevo. Devuelve false si se perdería algo al dejarlo. */
+  const settle = () => !get().current || (get().status === 'saved' && getEco().minutes === savedMinutes) || get().save()
+  const blocked = () => {
+    const { failure } = get()
+    set({ problem: `No se ha guardado el proyecto abierto. ${failure ? FAILURE_TEXT[failure] : ''}`.trim() })
+  }
+
+  return {
+    screen: 'welcome',
+    current: null,
+    resumable: null,
+    hasProjects: false,
+    status: 'saved',
+    failure: null,
+    savedAt: null,
+    entries: [],
+    problem: null,
+
+    createEmpty: (container, mode) => {
+      const seed = 1 + Math.floor(Math.random() * 1e9)
+      start(build(freeName('Mi terrario', projectStore.list()), 'new', createEmptyDesign(container, seed), YOUNG_PLANT_SIZE, true, mode))
+    },
+    openDemo: () => start(build(freeName('Bosque tropical', projectStore.list()), 'demo', createDemoDesign(), DEMO_PLANT_SIZE, false)),
+
+    open: (id) => {
+      if (!settle()) {
+        blocked()
+        return false
+      }
+      const result = projectStore.read(id)
+      if (!result?.ok) {
+        set({ problem: result ? UNREADABLE[result.reason] : 'Este proyecto ya no existe.' })
+        return false
+      }
+      enter(result.project)
+      if (result.ecoReset) useEditor.getState().notify('El estado del ecosistema estaba dañado: el terrario se conserva y la simulación empieza de nuevo.')
+      return true
+    },
+
+    goHome: (discard = false) => {
+      if (!discard && !settle()) {
+        blocked()
+        return
+      }
+      set({ screen: 'welcome', current: null, status: 'saved', failure: null, savedAt: null, problem: null })
+      showcase()
+    },
+
+    save: () => {
+      const { current } = get()
+      if (!current) return false
+      const minutes = getEco().minutes
+      const result = projectStore.save(snapshotProject(current))
+      if (!result.ok) {
+        set({ status: 'failed', failure: result.reason })
+        return false
+      }
+      savedMinutes = minutes
+      set({ status: 'saved', failure: null, savedAt: Date.now(), current: { ...current, revision: result.revision } })
+      return true
+    },
+
+    saveAsCopy: () => {
+      const { current } = get()
+      if (!current) return
+      const name = freeName(copyName(studio().projectName), projectStore.list())
+      set({ current: { ...current, id: crypto.randomUUID(), revision: 0, createdAt: Date.now() } })
+      studio().rename(name)
+      if (get().save()) projectStore.rememberLast(get().current!.id)
+    },
+
+    refreshEntries: () => {
+      const { current } = get()
+      if (current) {
+        const thumbnail = takeThumbnail?.()
+        if (thumbnail) set({ current: { ...current, thumbnail } })
+        if (get().failure !== 'conflict') get().save()
+      }
+      set({ entries: projectStore.list(), problem: null })
+    },
+
+    duplicate: (id) => {
+      const result = projectStore.read(id)
+      if (!result?.ok) {
+        set({ problem: result ? UNREADABLE[result.reason] : 'Este proyecto ya no existe.' })
+        return
+      }
+      const now = Date.now()
+      const saved = projectStore.save({ ...result.project, id: crypto.randomUUID(), name: freeName(copyName(result.project.name), get().entries), revision: 0, createdAt: now, updatedAt: now })
+      set({ entries: projectStore.list(), problem: !saved.ok ? `No se ha podido duplicar. ${FAILURE_TEXT[saved.reason]}` : result.ecoReset ? 'La copia conserva el terrario, pero su ecosistema empieza de nuevo: el estado guardado estaba dañado.' : null })
+    },
+
+    rename: (id, typed) => {
+      const name = typed.trim().slice(0, MAX_NAME)
+      if (!name) return
+      if (id === get().current?.id) {
+        if (name === studio().projectName) return
+        studio().rename(name)
+        if (get().failure !== 'conflict') get().save()
+      } else {
+        const saved = projectStore.rename(id, name)
+        if (get().screen === 'welcome') showcase()
+        if (!saved.ok) set({ problem: `No se ha podido cambiar el nombre. ${FAILURE_TEXT[saved.reason]}` })
+      }
+      set({ entries: projectStore.list() })
+    },
+
+    remove: (id) => {
+      if (!projectStore.remove(id)) {
+        set({ problem: 'No se ha podido eliminar el proyecto.' })
+        return
+      }
+      if (id === get().current?.id) {
+        // Se suelta antes de volver al inicio: guardarlo ahora lo resucitaría.
+        set({ current: null })
+        get().goHome()
+      } else if (get().screen === 'welcome') showcase()
+      set({ entries: projectStore.list(), problem: null })
+    },
+
+    restart: () => {
+      const { current } = get()
+      if (!current) return
+      const { design, projectName, speed, paused, mode, viewHour } = studio()
+      studio().load({
+        name: projectName, design, mode, viewHour, clock: { speed, paused, queuedMinutes: 0 },
+        eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize: current.plantSize }),
+      })
+      useEditor.getState().reset()
+      get().save()
+    },
+  }
+})
+
+/** La copia de una copia no encadena sufijos: «X (copia)» da «X (copia) 2». */
+const copyName = (name: string) => `${name.replace(/ \(copia\)( \d+)?$/, '').slice(0, MAX_NAME - 12)} (copia)`
+
+/** Prepara el inicio: detrás se ve el último proyecto, o la demostración si no hay ninguno. */
+export function showcase(): void {
+  const last = projectStore.lastId()
+  const result = last === null ? null : projectStore.read(last)
+  const project = result?.ok ? result.project : projectStore.list().find((e) => e.project)?.project
+  if (project) {
+    studio().load(project)
+    useProjects.setState({ resumable: { id: project.id, name: project.name, day: Math.floor(project.eco.minutes / 1440) + 1, thumbnail: project.thumbnail } })
+  } else {
+    studio().load(build('Bosque tropical', 'demo', createDemoDesign(), DEMO_PLANT_SIZE, false))
+    useProjects.setState({ resumable: null })
+  }
+  useProjects.setState({ hasProjects: !projectStore.isEmpty })
+  useEditor.getState().reset()
+}
+
+/**
+ * Guarda solo cuando hace falta: poco después de cada edición, cada diez segundos si el tiempo avanza y al
+ * ocultar o cerrar la página. Devuelve la función de parada.
+ */
+export function startAutosave(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let changes = studio().changes
+  const store = useProjects.getState
+  /** Si otra pestaña manda sobre el proyecto, insistir no sirve: decide el usuario. */
+  const flush = () => {
+    clearTimeout(timer)
+    const { current, status, failure, save } = store()
+    if (!current || failure === 'conflict') return
+    if (status !== 'saved' || getEco().minutes !== savedMinutes) save()
+  }
+  const unsubscribe = useStudio.subscribe((s) => {
+    if (s.changes === changes) return
+    changes = s.changes
+    if (store().status === 'saved') useProjects.setState({ status: 'dirty' })
+    clearTimeout(timer)
+    timer = setTimeout(flush, EDIT_DELAY_MS)
+  })
+  const interval = setInterval(flush, EVOLUTION_INTERVAL_MS)
+  const onHide = () => document.visibilityState === 'hidden' && flush()
+  document.addEventListener('visibilitychange', onHide)
+  const onLeave = () => {
+    commitTyping()
+    flush()
+  }
+  window.addEventListener('pagehide', onLeave)
+  return () => {
+    flush()
+    unsubscribe()
+    clearInterval(interval)
+    document.removeEventListener('visibilitychange', onHide)
+    window.removeEventListener('pagehide', onLeave)
+  }
+}

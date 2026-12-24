@@ -1,0 +1,99 @@
+# DIORAMA — Arquitectura
+
+React 19 · TypeScript 6 estricto · Vite 8 · Three 0.187 · React Three Fiber 9 · Zustand 5 · Tailwind 4 · GSAP · Vitest · Playwright.
+
+## Capas
+
+```
+core/      azar con semilla, ruido, interpolación           sin dependencias
+domain/    tipos, recipientes, relieve, especies, demo      → core
+ecology/   motor ecológico: funciones puras sobre EcoState  → core, domain
+state/     reloj, almacenes Zustand, proyectos, guía        → ecology, domain, persistence
+graphics/  escena R3F: container, terrain, water,           → domain, lectura de EcoState
+           lighting, elements, shared
+ui/, app/  interfaz y composición                           → state
+persistence/  formato versionado y almacén                  → ecology, domain
+```
+
+ESLint impide que `core`, `domain` y `ecology` importen React, Three, Zustand o capas superiores, y que usen `Math.random`.
+
+## Datos
+
+- **`DioramaDesign`** ([src/domain/types.ts](src/domain/types.ts)): lo que decide el usuario: recipiente, capas, relieve, elementos y ambiente. **Inmutable**: cada edición crea un objeto nuevo. El motor y la escena guardan en caché la geometría derivada por identidad del objeto.
+- **`EcoState`** ([src/ecology/types.ts](src/ecology/types.ts)): estado del ecosistema. JSON plano y **mutable**; vive fuera de Zustand.
+- Unidades: 1 = 1 dm, 1 dm³ = 1 L, tiempo en minutos simulados.
+
+## Flujo por fotograma
+
+1. `startSimulation` mide el tiempo real y `SimulationClock` lo convierte en pasos fijos de 10 min, con 7 ms de presupuesto por fotograma.
+2. Cada paso llama a `stepEcosystem(eco, design)`.
+3. Los componentes 3D leen `getEco()` en `useFrame` y suavizan. No provocan renders de React.
+4. La interfaz recibe una instantánea (`snapshot`) como máximo cuatro veces por segundo.
+
+Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agua → React propaga el diseño y cada sistema gráfico actualiza solo lo que cambió.
+
+## Gráficos
+
+- Orden de transparentes en `RENDER_ORDER`: cristal posterior → agua → vaho → cristal frontal.
+- La vegetación va instanciada por especie. Cada objeto seleccionable lleva `userData.elementId`; `elementIdOf` lo resuelve.
+- API para el editor: `ElementGhost`, `groundTransform`, `surfaceNormalAt` y eventos de puntero en `TerrainMesh` y `TerrariumElements`.
+
+## Editor
+
+- `domain/catalog.ts`: qué se puede colocar. `domain/extent.ts`: envolventes y macizos. `domain/placement.ts`: validación, hueco libre, excavación de charcas y cambio de recipiente. Todo puro y probado sin navegador.
+- `state/editor.ts`: herramienta activa, selección y borrador (`draft`, el elemento en vilo). Toda edición del usuario pasa por `useStudio.edit`, que la registra en `state/history.ts`. `setDesign` no deja rastro en el historial.
+- Cada paso del historial guarda también su efecto sobre los depósitos (`ecology/effect.ts`): deshacer lo resta y rehacer lo suma, haya pasado o no el tiempo.
+- Los cambios continuos comparten clave (`gesto:n` en arrastres) y se deshacen de una vez.
+- `graphics/editor/`: `useSceneEditing` traduce el puntero y las flechas; `SelectionMarker` y `GroundRing` dibujan las guías.
+- `ui/library/`, `ui/Inspector.tsx` y `ui/useEditorKeys.ts`: biblioteca, propiedades y atajos.
+- `studio` y `stage` son uniformes de módulo: solo puede haber un Canvas a la vez.
+
+## Distribución y accesibilidad
+
+- `state/layout.ts` decide si los paneles son laterales u hojas. Su condición es la contraria de la variante `studio` de `styles.css`: hay que cambiar las dos a la vez. `short` es para alturas de menos de 560 px.
+- `ui/focus.ts`: `useFocusReturn` lleva el foco a un panel cuando desaparece el control que lo tenía.
+- `graphics/framing.ts`: encuadre del recipiente, común a la cámara y a las miniaturas.
+
+## Riego y suelo
+
+- Herramienta `water` de `state/editor.ts`: punto (`aim`), dosis y último riego (`pour`), que `graphics/water/WaterDrops.tsx` ilustra. El agua la reparte `ecology/water.ts`.
+- `terrain/contactField.ts` dibuja la sombra de contacto en una textura de 192²; `terrain/ecoField.ts`, la humedad y la materia orgánica.
+- `terrain/bakeGround.ts` calcula las texturas del suelo sin depender de Three; `bakeGround.worker.ts` lo ejecuta en otro hilo.
+- Los materiales del suelo se crean una vez. `applyGround` cambia sus uniformes; rehacerlos obligaría a recompilar.
+
+## Información del ecosistema
+
+- `ecology/history.ts` toma una muestra por hora; `ecology/diagnosis.ts` actualiza `EcoState.diagnoses`; `ecology/assessment.ts` calcula salud, estabilidad y evolución. El motor da causas y cifras, nunca frases.
+- `ui/diagnosis.ts` y `ui/history/events.ts` las ponen en palabras. Un tipo nuevo de diagnóstico o de suceso no compila hasta tener su texto.
+- `ui/history/series.ts`: periodos, resúmenes de 24 h y escalas, sin React. `Chart.tsx` solo dibuja.
+- `ui/Dialog.tsx`: base de los diálogos (foco, Esc y cierre al pulsar fuera).
+
+## Modos y proyecciones
+
+- El modo es del proyecto (`Project.mode`) y vive en `useStudio`. En el creativo, `startSimulation` no avanza el reloj y `getSceneLight` da a la escena la hora elegida.
+- `ecology/balance.ts` cuenta la racha; `ecology/adjust.ts`, las intervenciones que no existen en un terrario real. `useStudio.shape` aplica las que se pueden deshacer.
+- `ecology/projection.ts` avanza una copia con el mismo motor. `state/projection.ts` lanza un worker por futuro y descarta el resultado si el ecosistema se sustituye (`epoch`).
+- `ui/projection/outcome.ts` une lo medido y lo previsto sin mezclar tramos. El color `hypothesis` es exclusivo de lo calculado.
+- `ui/history/Plot.tsx`: ejes comunes a historial y proyecciones.
+
+## Proyectos
+
+- `persistence/project.ts`: formato, `serializeProject` y `parseProject`. Este último valida todo y nunca lanza: devuelve el proyecto o el motivo (`damaged`, `newer`).
+- `persistence/store.ts`: `ProjectStore` sobre `localStorage`, con comprobación de revisión y tres fallos posibles (`full`, `unavailable`, `conflict`).
+- `state/projects.ts`: proyecto abierto, estado del guardado, operaciones y `startAutosave`. El contenido vivo sigue en `useStudio` y en `getEco()`; `useStudio.load` sustituye ambos.
+- `useStudio.changes` sube con cada decisión del usuario; el paso del tiempo se detecta comparando `eco.minutes`.
+- `state/guide.ts`: pasos de la guía, cada uno con su condición sobre el estado real.
+
+Cambiar el formato: subir `PROJECT_VERSION` y añadir en `MIGRATIONS` el paso desde la versión anterior.
+
+## Motor ecológico
+
+Hipótesis, ecuaciones y parámetros en [docs/ECOLOGICAL_MODEL.md](docs/ECOLOGICAL_MODEL.md). Constantes en `src/ecology/params.ts`; especies en `src/domain/species.ts`.
+
+## Ampliar
+
+- Elemento nuevo: además del modelo y sus parámetros, añadirlo a `CATALOG` y `CORES`, y ejecutar `npm run thumbnails` con el servidor en marcha.
+
+- **Especie**: entrada en `SPECIES` y su generador en `graphics/elements/plants/`.
+- **Recipiente**: entrada en `CONTAINERS`, su `interiorRadiusAt` y su perfil en `graphics/container/profiles.ts`.
+- **Bioma**: diseño inicial (capas, ambiente, especies) como `domain/demo.ts`; el motor no cambia.

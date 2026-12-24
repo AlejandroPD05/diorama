@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/diorama.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="DIORAMA STUDIO: construye un ecosistema bajo cristal y observa cómo evoluciona." />
+    <meta name="theme-color" content="#e9e4d8" />
+    <title>DIORAMA STUDIO</title>
+    <script>
+      // Aplica la apariencia guardada antes del primer pintado para evitar el destello.
+      try {
+        const p = JSON.parse(localStorage.getItem('diorama.preferences.v1') || '{}')
+        document.documentElement.dataset.theme = p.theme === 'dark' ? 'dark' : 'light'
+      } catch { document.documentElement.dataset.theme = 'light' }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

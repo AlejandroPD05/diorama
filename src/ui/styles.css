@@ -1,0 +1,161 @@
+@import 'tailwindcss';
+
+/* Hay sitio para los dos paneles laterales; si no, son hojas inferiores (ver state/layout.ts). */
+@custom-variant studio (@media (width >= 900px) and (height >= 560px) and ((width >= 1200px) or (orientation: landscape)));
+@custom-variant max-studio (@media (width < 900px) or (height < 560px) or ((width < 1200px) and (orientation: portrait)));
+@custom-variant roomy (@media (width >= 1200px) and (height >= 560px));
+/* Móvil apaisado: apenas hay alto para la escena y una hoja. */
+@custom-variant short (@media (height < 560px));
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-forest: var(--forest);
+  --color-on-forest: var(--on-forest);
+  --color-sage: var(--sage);
+  --color-clay: var(--clay);
+  --color-hypothesis: var(--hypothesis);
+  --font-sans: 'Alegreya Sans', 'Gill Sans', 'Trebuchet MS', sans-serif;
+  --font-serif: 'Alegreya Variable', Georgia, serif;
+}
+
+:root {
+  --paper: #e9e4d8;
+  --panel: rgb(248 245 237 / 0.94);
+  --ink: #23291f;
+  --muted: #565d4e;
+  --line: #cbc6b4;
+  --forest: #34503a;
+  --on-forest: #f6f3ea;
+  --sage: #a9b89c;
+  --clay: #94502b;
+  /* Solo para lo calculado y no ocurrido. */
+  --hypothesis: #1a639e;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --paper: #1a1e19;
+  --panel: rgb(33 38 32 / 0.94);
+  --ink: #ebe7db;
+  --muted: #adb1a0;
+  --line: #434a3f;
+  --forest: #a7be9b;
+  --on-forest: #1a211a;
+  --sage: #57694f;
+  --clay: #dd9a72;
+  --hypothesis: #6aa5de;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+
+dialog::backdrop {
+  background: rgb(20 24 18 / 0.45);
+}
+
+:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+/* Recibe el foco al abrir un diálogo, pero no es un control. */
+h2:focus-visible {
+  outline: none;
+}
+
+.tabular {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Reglilla de instrumento: divisiones como las de un higrómetro. */
+.ruler {
+  position: relative;
+  height: 14px;
+  border-bottom: 1px solid var(--muted);
+}
+.ruler::before {
+  content: '';
+  position: absolute;
+  inset: 8px 0 0;
+  background: repeating-linear-gradient(to right, var(--muted) 0 1px, transparent 1px 10%);
+  border-right: 1px solid var(--muted);
+  opacity: 0.6;
+}
+.ruler-band {
+  position: absolute;
+  inset-block: 0;
+  background: var(--sage);
+  opacity: 0.6;
+}
+.ruler-needle {
+  position: absolute;
+  inset-block: -3px -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  transition: left 0.3s linear;
+}
+
+input[type='range'] {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--muted);
+}
+input[type='range']::-moz-range-track {
+  height: 2px;
+  background: var(--muted);
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 20px;
+  margin-top: -9px;
+  border-radius: 3px;
+  background: var(--forest);
+}
+input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 20px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--forest);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,112 @@
+# DIORAMA — Registro de cambios
+
+## 1.0.0 — Bloque 6 (2026-12-24)
+
+Primera versión completa: supera el recorrido de aceptación de veinte pasos.
+
+### Añadido
+- Pantallas pequeñas: los paneles pasan a ser hojas inferiores, de una en una, en móviles, tabletas en vertical y ventanas bajas.
+- Riego en un punto: se elige el lugar con ratón, dedo o teclado, se ve la humedad de la zona y caen gotas.
+- Uso completo con teclado, incluida la cámara, y auditoría automática WCAG 2.2 AA.
+- Sombra de contacto del suelo junto a rocas, maderas y plantas.
+- `npm run test:e2e:firefox` y `scripts/performance.mjs`.
+
+### Cambiado
+- Las texturas del suelo se calculan fuera del hilo principal: el bloqueo más largo de la carga baja de unos 1,2 s a unos 0,7 s.
+- La base de la esfera recibe la luz que rebota en la mesa: sus capas se leen como en los demás recipientes.
+- La miniatura del proyecto encuadra siempre el recipiente entero.
+
+### Corregido
+- Al cambiar el grosor de una capa se recompilaban los materiales del suelo en cada paso, con tirones.
+- Sin WebGL el tiempo no avanzaba, aunque los controles parecían activos.
+- El modo observación giraba aunque se hubiera pedido menos movimiento.
+- El foco del teclado se perdía al eliminar, terminar una herramienta, reiniciar un proyecto o entrar en el estudio.
+
+## 0.5.0 — Bloque 5 (2026-12-24)
+
+### Añadido
+- Tres modos por proyecto, que se eligen al crearlo y se cambian cuando se quiera.
+  - Creativo: el tiempo se detiene, se elige la hora de la luz y el porte de cada planta, y se sustituyen las muertas.
+  - Ecosistema: racha de días en equilibrio, con lo que la impide en cada momento.
+  - Experimentación: humedad del sustrato, nutrientes y humedad del aire a voluntad.
+- Proyecciones «¿Y si…?»: dejar de regar, regar con otra pauta o cambiar temperatura, luz o tapa, de 1 a 30 días. Compara el resultado con el de no cambiar nada: gráficas, muertes, problemas y sucesos previstos.
+
+### Cambiado
+- Los proyectos pasan a la versión 3. Los anteriores se abren en modo ecosistema sin perder nada.
+- «Relativamente estable» exige ahora una salud del 70 %, igual que el equilibrio.
+
+### Corregido
+- Al quitar la planta que daba sombra se culpaba a la sala y se aconsejaba subir la luz.
+- «Evolución» decía que faltaban datos durante la primera semana de un terrario empezado de cero.
+- Frases mal construidas al describir el problema de una planta.
+
+## 0.4.0 — Bloque 4 (2026-12-24)
+
+### Añadido
+- Diagnósticos con causa, gravedad, cifras del modelo e intervención. Llevan a la planta afectada, no se repiten y se retiran un día después de corregir la causa.
+- Previsiones: el sustrato que se seca y los nutrientes que se agotan se avisan antes de que se noten.
+- Estado general: salud, estabilidad y evolución.
+- Historial: seis gráficas de 24 horas, 7 días o 30 días, con lectura simultánea, tabla de datos y registro de sucesos filtrable.
+- Botón para abonar y aviso junto al riego cuando el suelo no admite más agua.
+
+### Cambiado
+- Los proyectos pasan a la versión 2. Los anteriores se abren sin perder nada; su historial empieza a llenarse al abrirlos.
+
+### Corregido
+- La humedad del sustrato se cortaba en el 100 % aunque el suelo estuviera encharcado.
+
+## 0.3.0 — Bloque 3 (2026-12-24)
+
+### Añadido
+- Bienvenida: continuar, crear un ecosistema eligiendo recipiente o explorar la demostración.
+- Proyectos guardados en el navegador: crear, abrir, duplicar, renombrar, eliminar y reiniciar, con miniatura y confirmación en lo irreversible.
+- Guardado automático y manual (Ctrl+S), con indicador del resultado real.
+- Formato versionado con validación y migraciones. Un archivo dañado se identifica y no afecta al resto.
+- Aviso cuando otra pestaña cambia el mismo proyecto, con la opción de guardar una copia.
+- Guía breve en el primer terrario y en la primera demostración.
+
+### Cambiado
+- Sin sustrato no se puede plantar, excavar ni modelar, y se explica por qué.
+
+### Corregido
+- Deshacer un cambio de recipiente, de capas o de charca devolvía más agua y nutrientes de los que había.
+- Un elemento mal situado se podía sacar del recipiente con las flechas y dejaba el proyecto ilegible.
+- Cancelar un giro o un cambio de tamaño a medias dejaba la cámara bloqueada.
+- El tirador de tamaño reducía de golpe las plantas pequeñas.
+- Cambiar el tamaño de una charca con poco sustrato hundía el terreno de alrededor.
+- Se podían seleccionar elementos tapados por el terreno.
+- El filtro por necesidades de las plantas ocultaba los musgos.
+- Soltar un elemento sin moverlo gastaba un paso de deshacer.
+
+## 0.2.0 — Bloque 2 (2026-12-24)
+
+### Añadido
+- Biblioteca con las siete categorías, miniaturas reales, búsqueda sin tildes y filtro por necesidades de las plantas.
+- Colocación sobre el terreno con previsualización y explicación de por qué algo no cabe.
+- Selección con clic, arrastre, tiradores para girar y escalar, y valores numéricos.
+- Inspector: estado de la planta, tamaño real, giro, inclinación, altura y posición.
+- Duplicar, eliminar, deshacer y rehacer. Atajos: Ctrl+Z, Ctrl+Mayús+Z, Ctrl+D, Supr, Esc, Intro y flechas.
+- Editor de capas de sustrato, pincel para elevar y hundir el terreno, y cambio de recipiente.
+
+### Corregido
+- El recipiente rectangular aplanaba el relieve y no dejaba elevarlo.
+- Un helecho de la demostración atravesaba el tronco.
+
+## 0.1.0 — Bloque 1 (2026-12-24)
+
+### Añadido
+- Proyecto, arquitectura por capas y documentos de seguimiento.
+- Motor ecológico: luz, temperatura, ciclo del agua cerrado, nutrientes, seis especies, competencia, descomposición, hongos y sucesos.
+- Escena 3D: cuatro recipientes, terreno con estratos, agua, seis especies, rocas, madera, hongos, hojarasca, vaho y ciclo de día y noche.
+- Reloj con pausa, 1×, 5×, 20×, 100× y avance de 1 o 7 días.
+- Panel del ecosistema con mediciones, riego, ajustes ambientales y estado por especie.
+- Modo observación, apariencia clara y oscura.
+
+### Corregido durante la integración
+- El reloj mostraba una hora antigua tras avanzar días.
+- Primera carga de 12 s: ahora 3 s.
+- Con cero horas de luz aparecía un destello a las 13:00.
+- Hongos que nacían dentro de rocas o del agua.
+- El musgo de piedras y troncos seguía verde en plena sequía.
+- La cabecera no se leía de noche.
+- El foco del teclado se perdía al entrar y salir del modo observación.
