@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createDemoDesign, DEMO_PLANT_SIZE } from '@/domain/demo'
 import { createEmptyDesign } from '@/domain/starter'
 import { advanceEcosystem, applyEcoAction, createEcoState } from '@/ecology'
+import { fileName } from '@/persistence/file'
 import { migrate, MIGRATIONS, parseProject, PROJECT_VERSION, serializeProject, type Project } from '@/persistence/project'
 import { ProjectStore } from '@/persistence/store'
 import { MemoryStorage } from './storage'
@@ -189,5 +190,14 @@ describe('almacén', () => {
     store.save({ ...sample(0, 'nuevo'), updatedAt: 20 })
     storage.setItem('diorama.preferences.v1', '{}')
     expect(store.list().map((e) => [e.id, e.failure])).toEqual([['nuevo', undefined], ['viejo', undefined], ['roto', 'damaged']])
+  })
+})
+
+describe('nombre de archivo', () => {
+  it('quita lo que algún sistema no admite y nunca queda vacío', () => {
+    expect(fileName('Selva: día 3/4?')).toBe('Selva día 3 4.diorama.json')
+    expect(fileName('  ...  ')).toBe('terrario.diorama.json')
+    expect(fileName('CON')).toBe('CON_.diorama.json')
+    expect(fileName('Año húmedo', '.csv')).toBe('Año húmedo.csv')
   })
 })

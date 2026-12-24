@@ -8,9 +8,11 @@ import { useProjects } from '@/state/projects'
 import { ContainerShape } from './ContainerShape'
 import { Icon } from './Icon'
 import { ModePicker } from './modes/ModePicker'
+import { ImportButton } from './projects/ImportButton'
 
 const KINDS = Object.keys(CONTAINERS) as ContainerKind[]
 const option = 'flex min-h-14 w-full items-center gap-3 rounded-lg px-5 py-3 text-left text-[18px] font-bold active:translate-y-px'
+const minor = 'h-11 rounded-md px-3 font-medium text-muted hover:text-ink'
 
 export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
   const root = useRef<HTMLDivElement>(null)
@@ -66,11 +68,10 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
           <button data-rise type="button" onClick={openDemo} className={`${option} border border-line bg-panel hover:border-muted`}>
             <Icon name="eye" /> Explorar ecosistema de demostración
           </button>
-          {hasProjects && (
-            <button data-rise type="button" onClick={onOpenProjects} className="mt-1 h-11 justify-self-start rounded-md px-3 font-medium text-muted hover:text-ink">
-              Todos los proyectos
-            </button>
-          )}
+          <div data-rise className="mt-1 flex flex-wrap gap-x-2">
+            {hasProjects && <button type="button" onClick={onOpenProjects} className={minor}>Todos los proyectos</button>}
+            <ImportButton className={`${minor} flex items-center gap-2`}>Importar un archivo</ImportButton>
+          </div>
         </div>
         {problem && <p role="alert" className="mt-4 text-clay">{problem}</p>}
       </div>

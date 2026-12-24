@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONTAINERS } from '@/domain/containers'
 import { isPlant } from '@/domain/types'
+import { fileName } from '@/persistence/file'
 import type { Project } from '@/persistence/project'
 import type { ProjectEntry } from '@/persistence/store'
 import { MAX_NAME, useProjects } from '@/state/projects'
 import { ContainerShape } from '../ContainerShape'
 import { Dialog } from '../Dialog'
+import { download } from '../download'
 import { dayNumber } from '../format'
 import { Icon } from '../Icon'
+import { ImportButton } from './ImportButton'
 
 const date = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const iconButton = 'grid size-10 shrink-0 place-items-center rounded-md hover:bg-line'
@@ -21,7 +24,7 @@ function describe(p: Project) {
 type Pending = { kind: 'remove' | 'restart'; id: string }
 
 function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: ProjectEntry; current: boolean; pending: Pending['kind'] | null; onAsk: (p: Pending | null) => void; onRefocus: (action: string) => void; onClose: () => void }) {
-  const { open, duplicate, rename, remove, restart } = useProjects.getState()
+  const { open, duplicate, exportFile, rename, remove, restart } = useProjects.getState()
   const [name, setName] = useState<string | null>(null)
   const { id, project } = entry
   const title = project?.name ?? 'Proyecto ilegible'
@@ -51,6 +54,10 @@ function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: Pr
         </div>
       </li>
     )
+  }
+  const save = () => {
+    const file = exportFile(id)
+    if (file) download(fileName(file.name), new Blob([file.content], { type: 'application/json' }))
   }
   const commit = () => {
     if (name !== null) rename(id, name)
@@ -89,6 +96,7 @@ function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: Pr
           <>
             <button type="button" data-action="rename" className={iconButton} onClick={() => setName(project.name)} aria-label={`Cambiar el nombre de ${title}`} title="Cambiar el nombre"><Icon name="pencil" /></button>
             <button type="button" className={iconButton} onClick={() => duplicate(id)} aria-label={`Duplicar ${title}`} title="Duplicar"><Icon name="copy" /></button>
+            <button type="button" className={iconButton} onClick={save} aria-label={`Descargar ${title}`} title="Descargar como archivo"><Icon name="download" /></button>
           </>
         )}
         <button type="button" data-action="remove" className={iconButton} onClick={() => onAsk({ kind: 'remove', id })} aria-label={`Eliminar ${title}`} title="Eliminar"><Icon name="trash" /></button>
@@ -123,7 +131,12 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   }
   return (
     <Dialog title="Proyectos" className="max-h-[min(76vh,720px)] w-[640px]" onClose={onClose}
-      actions={currentId && <button type="button" className={button} onClick={() => leave(false)}><Icon name="plus" className="size-4.5" /> Nuevo</button>}>
+      actions={
+        <>
+          <ImportButton className={button} onOpened={close}><span className="max-sm:sr-only">Importar</span></ImportButton>
+          {currentId && <button type="button" className={button} onClick={() => leave(false)}><Icon name="plus" className="size-4.5" /> <span className="max-sm:sr-only">Nuevo</span></button>}
+        </>
+      }>
       <div ref={body} className="flex min-h-0 flex-col">
         {problem && (
           <div role="alert" className="shrink-0 border-b border-line px-5 py-3 text-clay">
@@ -136,7 +149,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
               <Row key={e.id} entry={e} current={e.id === currentId} pending={pending?.id === e.id ? pending.kind : null} onAsk={setPending} onRefocus={(action) => refocus(e.id, action)} onClose={close} />
             ))}</ul>
           : <p className="px-5 py-8 text-muted">Aún no hay proyectos guardados en este navegador.</p>}
-        <p className="shrink-0 border-t border-line px-5 py-3 text-[15px] text-muted">Se guardan en este navegador. Si borras sus datos, se pierden.</p>
+        <p className="shrink-0 border-t border-line px-5 py-3 text-[15px] text-muted">Se guardan en este navegador. Si borras sus datos, se pierden: descarga los que quieras conservar.</p>
       </div>
     </Dialog>
   )

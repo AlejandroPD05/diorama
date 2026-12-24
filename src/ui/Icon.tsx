@@ -15,6 +15,8 @@ const PATHS = {
   save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
   folder: 'M3.5 19V5.5h6l2 2.5h9V19z',
   plus: 'M12 5v14M5 12h14',
+  download: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M4.5 19.5h15',
+  open: 'M12 15.5v-11M7.5 9 12 4.5 16.5 9M4.5 19.5h15',
   pencil: 'M4 20l1-4L16.5 4.5l3 3L8 19zM14.5 6.5l3 3',
   restart: 'M12 7v5.5l3.5 2M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5',
   close: 'M6 6l12 12M18 6 6 18',

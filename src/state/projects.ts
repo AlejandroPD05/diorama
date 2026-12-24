@@ -4,7 +4,8 @@ import { YOUNG_PLANT_SIZE } from '@/domain/extent'
 import { createEmptyDesign } from '@/domain/starter'
 import type { ContainerKind, DioramaDesign } from '@/domain/types'
 import { createEcoState } from '@/ecology'
-import { DEFAULT_VIEW_HOUR, type Mode, PROJECT_VERSION, START_MINUTES, type Project } from '@/persistence/project'
+import { MAX_FILE_BYTES } from '@/persistence/file'
+import { DEFAULT_VIEW_HOUR, type Mode, parseProject, PROJECT_VERSION, serializeProject, START_MINUTES, type Project } from '@/persistence/project'
 import { ProjectStore, type ProjectEntry, type SaveFailure } from '@/persistence/store'
 import { useEditor } from './editor'
 import { commitTyping } from './keys'
@@ -53,6 +54,10 @@ interface ProjectsState {
   saveAsCopy(): void
   refreshEntries(): void
   duplicate(id: string): void
+  /** Contenido de un proyecto para guardarlo como archivo; null si no se puede leer. */
+  exportFile(id: string): { name: string; content: string } | null
+  /** Añade como proyecto nuevo el contenido de un archivo y lo abre. */
+  importFile(file: Pick<File, 'size' | 'text'>): Promise<boolean>
   rename(id: string, name: string): void
   remove(id: string): void
   restart(): void
@@ -90,6 +95,8 @@ const UNREADABLE = {
   damaged: 'Este proyecto está dañado y no se puede abrir.',
   newer: 'Este proyecto se guardó con una versión más reciente de DIORAMA. Recarga la página para actualizarla.',
 } as const
+
+const ECO_RESET = 'El estado del ecosistema estaba dañado: el terrario se conserva y la simulación empieza de nuevo.'
 
 const FAILURE_TEXT: Record<SaveFailure, string> = {
   full: 'No queda espacio en el navegador. Elimina algún proyecto.',
@@ -147,7 +154,7 @@ export const useProjects = create<ProjectsState>()((set, get) => {
         return false
       }
       enter(result.project)
-      if (result.ecoReset) useEditor.getState().notify('El estado del ecosistema estaba dañado: el terrario se conserva y la simulación empieza de nuevo.')
+      if (result.ecoReset) useEditor.getState().notify(ECO_RESET)
       return true
     },
 
@@ -202,6 +209,49 @@ export const useProjects = create<ProjectsState>()((set, get) => {
       const now = Date.now()
       const saved = projectStore.save({ ...result.project, id: crypto.randomUUID(), name: freeName(copyName(result.project.name), get().entries), revision: 0, createdAt: now, updatedAt: now })
       set({ entries: projectStore.list(), problem: !saved.ok ? `No se ha podido duplicar. ${FAILURE_TEXT[saved.reason]}` : result.ecoReset ? 'La copia conserva el terrario, pero su ecosistema empieza de nuevo: el estado guardado estaba dañado.' : null })
+    },
+
+    exportFile: (id) => {
+      // Del abierto se exporta lo que hay en pantalla, aunque el navegador no haya podido guardarlo.
+      if (id === get().current?.id) return { name: studio().projectName, content: serializeProject(snapshotProject(get().current!)) }
+      const result = projectStore.read(id)
+      if (result?.ok) return { name: result.project.name, content: serializeProject(result.project) }
+      set({ problem: result ? UNREADABLE[result.reason] : 'Este proyecto ya no existe.' })
+      return null
+    },
+
+    importFile: async (file) => {
+      if (file.size > MAX_FILE_BYTES) {
+        set({ problem: 'El archivo es demasiado grande para ser un proyecto de DIORAMA.' })
+        return false
+      }
+      let source: string
+      try {
+        source = await file.text()
+      } catch {
+        set({ problem: 'No se ha podido leer el archivo.' })
+        return false
+      }
+      const result = parseProject(source)
+      if (!result.ok) {
+        set({ problem: result.reason === 'newer' ? UNREADABLE.newer : 'El archivo no es un proyecto de DIORAMA o está dañado.' })
+        return false
+      }
+      if (!settle()) {
+        blocked()
+        return false
+      }
+      const now = Date.now()
+      const name = result.project.name.trim().slice(0, MAX_NAME) || 'Terrario'
+      const project: Project = { ...result.project, id: crypto.randomUUID(), revision: 0, createdAt: now, updatedAt: now, name: freeName(name, projectStore.list()) }
+      const saved = projectStore.save(project)
+      if (!saved.ok) {
+        set({ problem: `No se ha podido añadir el proyecto. ${FAILURE_TEXT[saved.reason]}` })
+        return false
+      }
+      enter({ ...project, revision: saved.revision })
+      if (result.ecoReset) useEditor.getState().notify(ECO_RESET)
+      return true
     },
 
     rename: (id, typed) => {

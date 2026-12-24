@@ -198,4 +198,50 @@ describe('proyectos', () => {
     projects().duplicate(id)
     expect(projects().problem).toContain('dañado')
   })
+
+  const asFile = (content: string) => new Blob([content])
+
+  it('exportar e importar da un proyecto nuevo e idéntico, sin tocar el original', async () => {
+    projects().openDemo()
+    advanceEcosystem(getEco(), studio().design, 5 * 1440)
+    const { id } = projects().current!
+    const file = projects().exportFile(id)!
+    expect(file.name).toBe('Bosque tropical')
+    const eco = JSON.stringify(getEco())
+    const { design } = studio()
+    expect(await projects().importFile(asFile(file.content))).toBe(true)
+    expect(projects().current!.id).not.toBe(id)
+    expect(studio().projectName).toBe('Bosque tropical 2')
+    expect(JSON.stringify(getEco())).toBe(eco)
+    expect(studio().design).toEqual(design)
+    expect(stored().name).toBe('Bosque tropical 2')
+    expect(projectStore.list()).toHaveLength(2)
+    expect(projects().open(id)).toBe(true)
+    expect(studio().projectName).toBe('Bosque tropical')
+  })
+
+  it('un archivo ajeno, dañado, enorme o más reciente se explica y no cambia nada', async () => {
+    projects().openDemo()
+    const { id } = projects().current!
+    const newer = JSON.stringify({ ...(JSON.parse(projects().exportFile(id)!.content) as object), version: 999 })
+    for (const [content, text] of [['hola', /no es un proyecto/], ['{"a":1}', /no es un proyecto/], [newer, /más reciente/]] as const) {
+      expect(await projects().importFile(asFile(content))).toBe(false)
+      expect(projects().problem).toMatch(text)
+    }
+    expect(await projects().importFile({ size: 1e9, text: () => Promise.reject(new Error('no debe leerse')) })).toBe(false)
+    expect(projects().problem).toMatch(/demasiado grande/)
+    expect(projects().current!.id).toBe(id)
+    expect(projectStore.list()).toHaveLength(1)
+  })
+
+  it('sin espacio, importar avisa y sigue abierto lo que había', async () => {
+    projects().openDemo()
+    const { id } = projects().current!
+    const { content } = projects().exportFile(id)!
+    projects().save()
+    storage.quota = 10
+    expect(await projects().importFile(asFile(content))).toBe(false)
+    expect(projects().problem).toMatch(/espacio/)
+    expect(projects().current!.id).toBe(id)
+  })
 })

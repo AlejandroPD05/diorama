@@ -1,9 +1,9 @@
 # DIORAMA — Estado de ejecución
 
-- **Etapa actual:** proyecto terminado, versión 1.0.0. Todas las tareas de MASTER_TASKS están validadas.
-- **Último bloque completado:** 6 — pantallas pequeñas, accesibilidad, riego en un punto, sombra de contacto, carga y aceptación final.
-- **Tarea en curso:** ninguna.
-- **Próxima tarea:** ninguna pendiente de la especificación. Ampliaciones posibles en [docs/FINAL_REPORT.md](docs/FINAL_REPORT.md).
+- **Etapa actual:** 10 — ampliaciones tras la 1.0.0 (tabla en MASTER_TASKS).
+- **Último bloque completado:** E10-2 — exportar e importar proyectos.
+- **Tarea en curso:** E10-3 — fauna de suelo; las especies nuevas (E10-4) van en paralelo.
+- **Próxima tarea:** la siguiente PENDIENTE de la etapa 10, por orden. Al cerrar cada una: pruebas, documentación, commit y subida a `main`.
 
 ## Archivos
 

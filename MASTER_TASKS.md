@@ -117,3 +117,22 @@ Prioridad: P1 esencial, P2 importante, P3 complementaria.
 | --- | --- | --- | --- | --- | --- |
 | E9-1 | Recorrido de aceptación §23 completo | P1 | Todas | VALIDADA | Los veinte pasos, automatizados y revisados a ojo |
 | E9-2 | Informe final (§24) | P1 | E9-1 | VALIDADA | Distingue lo verificado de lo que no |
+
+## Etapa 10 — Ampliaciones tras la 1.0.0
+
+Pedidas por el usuario: publicar, hacer todas las ampliaciones mencionadas en el informe final y las que se nos ocurran. Se confirma y se publica al terminar cada una.
+
+| ID | Tarea | Prio. | Depende de | Estado | Criterio de aceptación |
+| --- | --- | --- | --- | --- | --- |
+| E10-1 | Repositorio y publicación en GitHub Pages | P1 | E9 | VALIDADA | La web publicada carga, simula y proyecta sin errores |
+| E10-2 | Exportar e importar proyectos como archivo | P1 | E7 | VALIDADA | Ida y vuelta idéntica; un archivo dañado se explica; importar nunca sustituye a otro proyecto |
+| E10-3 | Fauna de suelo: colémbolos e isópodos | P1 | E4 | PENDIENTE | Poblaciones que dependen de humedad y alimento, aceleran la descomposición, frenan los hongos y se extinguen con causa registrada; se ven en la escena |
+| E10-4 | Especies de clima templado y desértico | P1 | E3 | PENDIENTE | Modelo 3D, parámetros, miniatura y pruebas de cada una; las suculentas guardan agua y sufren con el aire saturado |
+| E10-5 | Biomas: tropical, templado y desierto | P1 | E10-4 | PENDIENTE | Se eligen al crear, cada uno con su demostración, que se mantiene sana 30 días |
+| E10-6 | Calibrar con mediciones reales | P1 | E4 | PENDIENTE | Con lecturas introducidas o importadas, el ajuste reduce el error, dice cuánto y se puede retirar |
+| E10-7 | Fotografía en alta resolución | P2 | E2 | PENDIENTE | Descarga un PNG de lo que se ve, sin interfaz |
+| E10-8 | Exportar el historial en CSV | P2 | E6-5 | PENDIENTE | Las cifras coinciden con las gráficas |
+| E10-9 | Instalable y utilizable sin conexión | P2 | E10-1 | PENDIENTE | Tras la primera visita, abre sin red |
+| E10-10 | Sonido ambiental opcional ligado al ecosistema | P3 | E4 | PENDIENTE | Apagado por defecto; cambia con la hora, el agua y la fauna |
+| E10-11 | Compartir un terrario con un enlace | P2 | E10-2 | PENDIENTE | El enlace reproduce el diseño en otro navegador |
+| E10-12 | Revisión independiente y correcciones | P1 | Todas | PENDIENTE | Hallazgos corregidos con prueba o descartados con motivo |

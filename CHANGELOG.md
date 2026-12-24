@@ -1,5 +1,11 @@
 # DIORAMA — Registro de cambios
 
+## Sin publicar — Etapa 10
+
+### Añadido
+- Web publicada en GitHub Pages, que se actualiza sola con cada subida que supera las pruebas.
+- Descargar un proyecto como archivo e importarlo en otro navegador. Importar siempre añade: nunca sustituye a otro proyecto.
+
 ## 1.0.0 — Bloque 6 (2026-12-24)
 
 Primera versión completa: supera el recorrido de aceptación de veinte pasos.

@@ -61,3 +61,4 @@
 | D57 | `@axe-core/playwright` como dependencia de desarrollo | Mide contraste, nombres y estructura en cada ejecución |
 | D58 | Si el 3D falla, el ecosistema sigue avanzando | Diagnósticos, gráficas y proyectos no dependen de WebGL |
 | D59 | En Firefox se prueba solo el recorrido de aceptación | Cubre las funciones esenciales en un minuto; el resto de la batería corre en Chromium |
+| D60 | Un archivo importado entra siempre como proyecto nuevo | Reconocer «el mismo» proyecto obligaría a elegir qué versión se pierde |
