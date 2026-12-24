@@ -1,8 +1,8 @@
 # DIORAMA — Estado de ejecución
 
 - **Etapa actual:** 10 — ampliaciones tras la 1.0.0 (tabla en MASTER_TASKS).
-- **Último bloque completado:** E10-2 — exportar e importar proyectos.
-- **Tarea en curso:** E10-3 — fauna de suelo; las especies nuevas (E10-4) van en paralelo.
+- **Último bloque completado:** E10-3, E10-4 y E10-5 — fauna de suelo, ocho especies y tres biomas.
+- **Tarea en curso:** E10-6 — calibrar con mediciones reales.
 - **Próxima tarea:** la siguiente PENDIENTE de la etapa 10, por orden. Al cerrar cada una: pruebas, documentación, commit y subida a `main`.
 
 ## Archivos

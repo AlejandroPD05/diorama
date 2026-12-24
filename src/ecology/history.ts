@@ -1,7 +1,7 @@
 import { type EcoHistory, type EcoState, type EcoSummary, HISTORY_KEYS, HISTORY_CAPACITY, HISTORY_INTERVAL } from './types'
 import { REMAINS_SIZE } from './params'
 
-export const createHistory = (): EcoHistory => ({ temperature: [], humidity: [], soil: [], light: [], nutrients: [], health: [] })
+export const createHistory = (): EcoHistory => ({ temperature: [], humidity: [], soil: [], light: [], nutrients: [], health: [], springtails: [], isopods: [] })
 
 const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits
 
@@ -27,6 +27,8 @@ export function recordHistory(state: EcoState, s: EcoSummary): void {
   h.soil.push(round(s.soilMoisture, 4))
   h.light.push(round(s.light, 3))
   h.nutrients.push(round(s.nutrients, 4))
+  h.springtails.push(round(s.fauna.springtails, 1))
+  h.isopods.push(round(s.fauna.isopods, 1))
   const health = overallHealth(state)
   h.health.push(health === null ? null : round(health, 4))
   for (const key of HISTORY_KEYS) if (h[key].length > HISTORY_CAPACITY) h[key].splice(0, h[key].length - HISTORY_CAPACITY)

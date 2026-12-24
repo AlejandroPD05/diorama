@@ -1,4 +1,6 @@
 import { smoothstep } from '@/core/math'
+import { FAUNA } from '@/domain/fauna'
+import { faunaShare } from './fauna'
 import { type Grid, type PlantGeometry, relativeFertility, saturation } from './grid'
 import { BIOMASS_DENSITY, DECOMPOSITION_RATE, DT_DAY, FUNGAL_DECOMPOSITION, MAX_UPTAKE_FRACTION, MINERALIZATION, NUTRIENT_HALF_SATURATION, NUTRIENT_RESERVE } from './params'
 import type { EcoState } from './types'
@@ -20,7 +22,10 @@ export function decompose(state: EcoState, grid: Grid): void {
   for (const c of grid.active) {
     cells.organic[c] += grid.woodLitter[c] * DT_DAY
     const activity = moistureActivity(saturation(cells.soilWater[c], grid.capacity[c])) * temperatureActivity(cells.temperature[c])
-    const rate = Math.min(0.5, DECOMPOSITION_RATE * activity * (1 + FUNGAL_DECOMPOSITION * cells.fungi[c]) * DT_DAY)
+    // Hongos y fauna trocean los restos: aceleran lo que ya hacen los microbios.
+    const helpers = 1 + FUNGAL_DECOMPOSITION * cells.fungi[c]
+      + FAUNA.springtails.decomposition * faunaShare(state, grid, 'springtails', c) + FAUNA.isopods.decomposition * faunaShare(state, grid, 'isopods', c)
+    const rate = Math.min(0.5, DECOMPOSITION_RATE * activity * helpers * DT_DAY)
     const consumed = cells.organic[c] * rate
     cells.organic[c] -= consumed
     cells.nutrients[c] += consumed * MINERALIZATION

@@ -18,7 +18,9 @@ Código: `src/ecology/`. Todas las constantes están en `src/ecology/params.ts`;
 - La temperatura se impone (habitación + invernadero + inercias); el calor latente solo aparece como un enfriamiento
   empírico del suelo húmedo.
 - El relieve se rellena con el material superior: una loma añade ese material y una hondonada lo quita.
-- Las plantas no almacenan agua en el balance: la turgencia es un índice, no litros.
+- Las plantas no almacenan agua en el balance: la turgencia es un índice, no litros. En las suculentas, `waterStorage`
+  alarga cuánto dura esa turgencia, sin añadir agua al balance.
+- La fauna del suelo son poblaciones por celda, no individuos: los animales que se ven son una muestra de esa densidad.
 - Rocas y maderas dan sombra con un bulto aproximado (disco con altura y opacidad), no con su malla real.
 - Paso fijo de 10 minutos. La velocidad de reproducción cambia cuántos pasos se dan, nunca su tamaño.
 - Mismo diseño, misma semilla y mismo estado ⇒ mismo resultado. Todo el azar sale de `state.rng`.
@@ -44,7 +46,7 @@ Código: `src/ecology/`. Todas las constantes están en `src/ecology/params.ts`;
 3. Intercambio de vapor (suelo, hojas, zonas de agua, cristal, habitación).
 4. Retorno del agua del cristal, zonas de agua, percolación, capilaridad y difusión lateral.
 5. Plantas: turgencia, factores limitantes, salud, crecimiento, absorción y hojarasca.
-6. Descomposición y hongos.
+6. Descomposición, hongos y fauna del suelo.
 7. Sucesos.
 
 ## 4. Ecuaciones
@@ -128,7 +130,8 @@ el suelo seco); es la que notan las plantas.
 
 ### Nutrientes
 
-- Descomposición: `materia·0,022/día·f(humedad)·2^((T−22)/10)·(1 + 2,5·hongos)`; el 60 % se mineraliza, el resto sale como
+- Descomposición: `materia·0,022/día·f(humedad)·2^((T−22)/10)·(1 + 2,5·hongos + 0,7·colémbolos + 1,4·cochinillas)`, con
+  la fauna medida como fracción de su densidad máxima; el 60 % se mineraliza, el resto sale como
   CO₂ o queda inerte.
 - Absorción: `nutrientUse·(tamaño·escala)²·(0,3 + 0,7·crecimiento)`, como mucho el 2 % de la celda por paso.
 - Respuesta: `0,15 + 0,85·1,08·N/(N + 0,08)`, con tope 1 y N relativo al suelo fértil. El 0,15 representa las reservas.
@@ -137,12 +140,16 @@ el suelo seco); es la que notan las plantas.
 ### Plantas
 
 - Cada rango de especie `[a, b, c, d]` da una respuesta 0 en `a`, 1 entre `b` y `c`, y 0 en `d`, con transición suave.
-- Nueve factores: poca luz, exceso de luz, sequía, encharcamiento, aire seco, frío, calor, nutrientes y competencia.
+- Diez factores: poca luz, exceso de luz, sequía, encharcamiento, aire seco, aire saturado, frío, calor, nutrientes y
+  competencia. El aire saturado solo daña a las especies que no lo toleran (las suculentas), y nunca baja la respuesta de
+  0,15: se pudren en torno a un mes.
   La sequía promedia el suelo y la turgencia. La competencia descuenta un solape libre de 0,25 y se pondera por la
   tolerancia de la especie y por la semejanza de altura.
 - `limiting` es el factor con peor respuesta y `stress = 1 − respuesta`; por debajo de 0,1 no se declara ninguno.
 - Liebig suavizado: `R = mín·(0,55 + 0,45·media)`.
-- Turgencia: sigue al agua disponible y al aire, con τ = 14 h al perder y 5 h al ganar.
+- Turgencia: sigue al agua disponible y al aire, con τ = 14 h al perder y 5 h al ganar. En las suculentas la pérdida se
+  alarga entre 40 y 90 veces, y la sequía pesa por la turgencia que queda y no por el suelo.
+- Las suculentas abren los estomas de noche (metabolismo CAM): transpiran con la luz apagada.
 - Salud: sigue a `mín(1, −0,35 + 1,35·mín/0,65)` a 0,1/día (hasta el triple sin turgencia, ± 20 % por individuo). Con
   respuesta mínima inferior a ~0,17 el objetivo es negativo y la planta muere si la adversidad dura.
 - Crecimiento: `dS/dt = growthRate·R·vitalidad·S·(1 − S)`, y pérdida de tejido de hasta 2 %/día con salud < 0,35.
@@ -155,6 +162,21 @@ Idoneidad = producto de humedad (0,3→0,55 de saturación), materia orgánica (
 (5–14–27–35 °C), sombra (luz 0,2→0,75) y ausencia de agua libre. La biomasa crece de forma logística a 0,5/día y muere a
 0,16/día cuando no es idónea. Por encima de 0,5 puede fructificar (0,014 setas por celda y día), con un máximo de 24
 setas y 2 por celda, nunca bajo una roca maciza ni dentro del agua; cada una vive 9–17 días o hasta que la biomasa baja de 0,35.
+
+### Fauna del suelo
+
+Colémbolos (*Folsomia candida*, hasta 120/dm²) y cochinillas enanas (*Trichorhina tomentosa*, hasta 7/dm²). Con
+`confort` = producto de las respuestas a humedad del suelo, encharcamiento, humedad del aire, frío y calor, y `comida` =
+hojarasca más, en parte, hongos:
+
+```
+dN/dt = N·(natalidad·confort·comida·(1 − N/máx) − daño·(1 − confort)² − hambre·(1 − comida)²)
+```
+
+- Se reparten entre celdas vecinas hacia donde están mejor, sin crear ni perder individuos; no entran en las charcas.
+- Aceleran la descomposición y pastan los hongos (hasta 0,14/día los colémbolos y 0,02/día las cochinillas).
+- Por debajo de un individuo la población se extingue, y el suceso guarda lo que más la frenaba.
+- No cierran un ciclo de masa propio: su biomasa es despreciable frente a la hojarasca.
 
 ## 5. Balance de agua
 
@@ -170,7 +192,7 @@ total = ledger.input − ledger.lost
 | Riego | Zonas de agua eliminadas |
 | Vapor que entra cuando la habitación está más húmeda | Agua del sustrato retirado |
 | Zonas de agua nuevas (llegan llenas) | Aire expulsado al reducir el volumen |
-| Sustrato añadido (llega al 50 % de su capacidad) | |
+| Sustrato añadido (llega al 50 % de su capacidad; en el árido, al 40 %) | |
 | Aire que entra al ampliar el volumen | |
 
 Al cambiar de recipiente, lo que contenían las celdas que quedan fuera se reparte entre las activas. Con ventilación 0 no
@@ -178,8 +200,9 @@ hay ninguna salida.
 
 ## 6. Estado inicial
 
-Suelo al 62 % ± variación espacial, aire al 78 %, drenaje al 15 %, zonas de agua llenas, película leve en el cristal,
-hora 08:00 y plantas al 40 % de su tamaño (la demo usa 62 %).
+Suelo a la humedad del bioma (tropical 62 %, templado 66 %, árido 40 %) ± variación espacial, aire al 78 %, drenaje al 15 %, zonas de agua llenas, película leve en el cristal,
+hora 08:00 y plantas al 40 % de su tamaño (las demostraciones usan entre 62 % y 70 %). El
+bioma solo fija el arranque: ambiente, humedad del sustrato y especies recomendadas. No cambia ninguna ecuación.
 
 ## 7. Sucesos
 
@@ -190,6 +213,7 @@ los 400 últimos y, aunque sean más antiguos, el último aviso de cada magnitud
 |---|---|---|
 | `watering` | riego del usuario | se funden los de una misma hora |
 | `fungi` | nace una seta | 1 día |
+| `fauna` | se suelta, se asienta o se extingue una población | se funden las sueltas de una misma hora |
 | `new-leaf` | el tamaño alcanza el de la hoja siguiente, con salud ≥ 0,5 | 1 día por planta |
 | `deterioration` | la salud cae de 0,6 o de 0,3 | 4 días por planta |
 | `death` | salud 0 | — |
@@ -266,7 +290,7 @@ Plazo de 1 a 30 días.
 - Las proyecciones no prevén lo que hará el usuario fuera del plan: colocar plantas, abonar o cambiar otra condición.
 
 - El aire de un recipiente cerrado y regado ronda el 90–100 % de humedad; es lo esperable, pero la lectura varía poco.
-- No existe un factor limitante para el exceso de humedad: solo reduce el crecimiento hasta un 15 % y no se notifica.
+- En las especies tropicales y templadas el exceso de humedad solo reduce el crecimiento hasta un 15 % y no se notifica.
 - Sin balance de energía: la evaporación no enfría el aire ni la condensación calienta el cristal.
 - La ventilación fija la humedad de la habitación en 45 %; no hay clima exterior.
 - Sin CO₂, pH, sales, plagas, enfermedades, floración ni reproducción.

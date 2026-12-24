@@ -1,3 +1,4 @@
+import type { FaunaId } from '@/domain/fauna'
 import type { DioramaDesign, PlantSpeciesId } from '@/domain/types'
 
 /**
@@ -33,6 +34,9 @@ export interface EcoCells {
   humidity: number[]
   /** Cobertura vegetal (fracción, puede pasar de 1 si hay solape). */
   cover: number[]
+  /** Fauna del suelo (individuos por celda, con decimales: son poblaciones). */
+  springtails: number[]
+  isopods: number[]
 }
 
 export type StressFactor = (typeof STRESS_FACTORS)[number]
@@ -80,7 +84,7 @@ export interface WaterLedger {
   lost: number
 }
 
-export type EcoEventKind = 'watering' | 'fungi' | 'new-leaf' | 'deterioration' | 'death' | 'environment' | 'decomposition' | 'condensation' | 'adjustment' | 'balance'
+export type EcoEventKind = 'watering' | 'fungi' | 'new-leaf' | 'deterioration' | 'death' | 'environment' | 'decomposition' | 'condensation' | 'adjustment' | 'balance' | 'fauna'
 
 /** Suceso real del modelo. `data` lleva los valores que lo causaron, nunca texto inventado. */
 export interface EcoEvent {
@@ -91,7 +95,7 @@ export interface EcoEvent {
   data: Record<string, number | string>
 }
 
-export const HISTORY_KEYS = ['temperature', 'humidity', 'soil', 'light', 'nutrients', 'health'] as const
+export const HISTORY_KEYS = ['temperature', 'humidity', 'soil', 'light', 'nutrients', 'health', 'springtails', 'isopods'] as const
 export type HistoryKey = (typeof HISTORY_KEYS)[number]
 /** Una muestra por hora durante treinta días. */
 export const HISTORY_INTERVAL = 60
@@ -101,9 +105,12 @@ export type EcoHistory = Record<Exclude<HistoryKey, 'health'>, number[]> & { hea
 
 export const SEVERITIES = ['info', 'notice', 'warning', 'critical'] as const
 export type Severity = (typeof SEVERITIES)[number]
-export const STRESS_FACTORS = ['light-low', 'light-high', 'drought', 'waterlogging', 'dry-air', 'cold', 'heat', 'nutrients', 'crowding'] as const
-export const SYSTEM_DIAGNOSES = ['soil-drying', 'nutrients-falling', 'waterlogged-base', 'fungi-favourable', 'decomposing'] as const
+export const STRESS_FACTORS = ['light-low', 'light-high', 'drought', 'waterlogging', 'dry-air', 'cold', 'heat', 'nutrients', 'crowding', 'humid-air'] as const
+export const SYSTEM_DIAGNOSES = ['soil-drying', 'nutrients-falling', 'waterlogged-base', 'fungi-favourable', 'decomposing', 'fauna-declining'] as const
 export type DiagnosisKind = StressFactor | (typeof SYSTEM_DIAGNOSES)[number]
+
+/** Lo que hace menguar a la fauna. */
+export type FaunaCause = 'dry-soil' | 'flooded' | 'dry-air' | 'cold' | 'heat' | 'food'
 
 /** Situación vigente con una causa comprobable en el modelo. `data` lleva las cifras que la demuestran. */
 export interface Diagnosis {
@@ -120,7 +127,7 @@ export interface Diagnosis {
 
 export interface EcoState {
   /** Versión del esquema del estado ecológico. */
-  version: 3
+  version: 4
   /** Minutos simulados desde el día 0 a las 00:00. */
   minutes: number
   rng: number
@@ -170,6 +177,8 @@ export interface EcoSummary {
   plantCount: number
   aliveCount: number
   condensation: number
+  /** Individuos de cada grupo de fauna. */
+  fauna: Record<FaunaId, number>
   /** Total de agua dentro del sistema (L). */
   totalWater: number
 }
@@ -180,6 +189,8 @@ export type EcoAction =
   /** Riego: en un punto con radio, o uniforme si no se indica posición. */
   | { type: 'water'; liters: number; x?: number; z?: number; radius?: number }
   | { type: 'fertilize'; units: number }
+  /** Suelta fauna, repartida por donde mejor puede vivir. */
+  | { type: 'introduce'; fauna: FaunaId; count: number }
   /** Fija una magnitud de golpe; después evoluciona por su cuenta. */
   | { type: 'set'; metric: AdjustableMetric; value: number }
   /** Tamaño ecológico (0–1) de plantas vivas. */
@@ -189,7 +200,7 @@ export type EcoAction =
 
 /** Superficie pública que debe exportar `@/ecology` (index.ts). */
 export interface EcologyEngine {
-  createEcoState(design: DioramaDesign, options?: { startMinutes?: number; plantSize?: number | Record<string, number> }): EcoState
+  createEcoState(design: DioramaDesign, options?: { startMinutes?: number; plantSize?: number | Record<string, number>; fauna?: Partial<Record<FaunaId, number>> }): EcoState
   /** Muta `state` un paso fijo. */
   stepEcosystem(state: EcoState, design: DioramaDesign): void
   /** Muta `state` avanzando ⌊minutes / STEP_MINUTES⌋ pasos. */

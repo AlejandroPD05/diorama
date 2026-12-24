@@ -6,7 +6,7 @@ import { Dialog } from '../Dialog'
 import { describeDiagnosis } from '../diagnosis'
 import { celsius, hours, liters, milliliters, moment, percent } from '../format'
 import { describeEvent } from '../history/events'
-import { METRICS } from '../history/metrics'
+import { metricsFor } from '../history/metrics'
 import { Slider } from '../modes/Conditions'
 import { plantList } from '../names'
 import { divergence, type Future, futureOf, groupEvents, isDaily } from './outcome'
@@ -128,7 +128,7 @@ function Result({ result }: { result: ProjectionResult }) {
           ))}
         </ul>
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          {METRICS.map((m) => <ProjectionChart key={m.key} metric={m} result={result} focus={focus} onFocus={setFocus} />)}
+          {metricsFor(result.measured, result.baseline.history, result.altered.history).map((m) => <ProjectionChart key={m.key} metric={m} result={result} focus={focus} onFocus={setFocus} />)}
         </div>
         <p className="tabular mt-3 text-[14px] text-muted">
           {daily ? 'Cada punto es la media de 24 horas. ' : 'Un valor por hora. '}
@@ -175,7 +175,7 @@ export function ProjectionDialog({ onClose }: { onClose: () => void }) {
       {/* Con poco alto se desplaza todo junto: el formulario fijo no dejaría ver una gráfica entera. */}
       <div className="flex min-h-0 grow flex-col short:block short:overflow-y-auto short:overscroll-contain">
         <QuestionForm />
-        <div className="min-h-0 grow overflow-y-auto overscroll-contain px-5 py-4 short:overflow-visible" aria-busy={status === 'running'}>
+        <div className="min-h-0 grow overflow-y-auto overscroll-contain px-5 py-4 short:overflow-visible" tabIndex={0} role="region" aria-label="Resultado de la proyección" aria-busy={status === 'running'}>
           <p role="status" className="sr-only">{status === 'running' ? 'Calculando la proyección' : result ? 'Proyección lista' : ''}</p>
           {status === 'failed' ? <p role="alert" className="text-clay">No se ha podido calcular la proyección. Vuelve a intentarlo.</p>
             : result ? <div className={status === 'running' ? 'opacity-50' : ''}><Result key={result.baseline.start} result={result} /></div>

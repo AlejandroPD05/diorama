@@ -3,7 +3,9 @@ import { writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
 const ITEMS = {
-  fern: ['plant', 1], fittonia: ['plant', 1], creeper: ['plant', 1], broadleaf: ['plant', 1], climber: ['plant', 1], moss: ['moss', 1],
+  fern: ['plant', 1], fittonia: ['plant', 1], creeper: ['plant', 1], broadleaf: ['plant', 1], climber: ['plant', 1],
+  ivy: ['plant', 1], oxalis: ['plant', 1], hartstongue: ['plant', 1], sedge: ['plant', 1],
+  cactus: ['plant', 1], cereus: ['plant', 1], echeveria: ['plant', 1], haworthia: ['plant', 1], moss: ['moss', 1],
   boulder: ['rock', 1], slab: ['rock', 1], pebbles: ['rock', 1], trunk: ['wood', 1], branch: ['wood', 1], roots: ['wood', 1], pond: ['water', 0.5],
 }
 const [W, H] = [224, 176]
@@ -19,7 +21,8 @@ await page.getByText('Preparando el terrario').waitFor({ state: 'detached', time
 if (!process.argv.includes('--bienvenida')) await page.evaluate(() => window.__diorama.useProjects.getState().openDemo())
 
 const swatches = await page.evaluate(async () => {
-  const { groundTextures, GROUND_LAYERS } = await import('/src/graphics/terrain/groundTextures.ts')
+  const { groundTextures } = await import('/src/graphics/terrain/groundTextures.ts')
+  const { GROUND_LAYERS } = await import('/src/graphics/terrain/bakeGround.ts')
   const { data, width } = groundTextures().albedo.image
   return Object.entries(GROUND_LAYERS).map(([name, layer]) => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 160 })
@@ -35,7 +38,10 @@ const swatches = await page.evaluate(async () => {
 })
 for (const [name, url] of swatches) save(name, url)
 
-for (const [variant, [category, scale]] of Object.entries(ITEMS)) {
+// Con nombres detrás del comando, solo se rehacen esos modelos.
+const wanted = process.argv.slice(2).filter((a) => a in ITEMS)
+if (wanted.length) shots.clear()
+for (const [variant, [category, scale]] of Object.entries(ITEMS).filter(([v]) => !wanted.length || wanted.includes(v))) {
   await page.evaluate(async ({ variant, category, scale }) => {
     const { digPond } = await import('/src/domain/placement.ts')
     const { useStudio, getEco } = window.__diorama
@@ -50,7 +56,7 @@ for (const [variant, [category, scale]] of Object.entries(ITEMS)) {
     if (plant) Object.assign(plant, { size: 0.9, health: 1, hydration: 1 })
   }, { variant, category, scale })
   await page.waitForTimeout(1500)
-  save(variant, await page.evaluate(async ({ W, H, water }) => {
+  save(variant, await page.evaluate(async ({ W, H, water, margin }) => {
     const { getEco, useStudio } = window.__diorama
     const { elementBounds } = await import('/src/domain/extent.ts')
     const { surfaceHeight } = await import('/src/domain/terrain.ts')
@@ -74,7 +80,7 @@ for (const [variant, [category, scale]] of Object.entries(ITEMS)) {
     scene.background = null
     const cam = camera.clone()
     const y = surfaceHeight(design, 0, 0)
-    const reach = Math.max(bounds.radius, (bounds.height / 2) * (W / H)) * 1.12
+    const reach = Math.max(bounds.radius, (bounds.height / 2) * (W / H)) * margin
     cam.aspect = W / H
     cam.fov = 24
     cam.updateProjectionMatrix()
@@ -102,7 +108,7 @@ for (const [variant, [category, scale]] of Object.entries(ITEMS)) {
     for (const o of changed) o.visible = true
     scene.background = background
     return shot.toDataURL('image/webp', 0.86)
-  }, { W, H, water: category === 'water' }))
+  }, { W, H, water: category === 'water', margin: variant === 'cactus' ? 1.5 : 1.12 }))
 }
 await browser.close()
 for (const [name, data] of shots) writeFileSync(`src/assets/catalog/${name}.webp`, data)

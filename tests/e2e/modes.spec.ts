@@ -49,7 +49,7 @@ test('experimentar fuerza las condiciones y proyecta sin tocar el ecosistema', a
   await dialog.getByLabel('Durante').press('Home')
   await dialog.getByLabel('Durante').press('ArrowRight')
   await dialog.getByRole('button', { name: 'Calcular' }).click()
-  await expect(dialog.locator('figure')).toHaveCount(6, { timeout: 30_000 })
+  await expect(dialog.locator('figure')).toHaveCount(8, { timeout: 30_000 })
   await expect(dialog.getByText('Proyección', { exact: true })).toBeVisible()
   await expect(dialog.getByText('Si riegas 400 ml cada día', { exact: true })).toBeVisible()
   await expect(dialog.getByText('Si todo sigue igual', { exact: true })).toBeVisible()

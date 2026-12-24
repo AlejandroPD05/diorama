@@ -1,6 +1,7 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { useRef, useState } from 'react'
+import { BIOME_IDS, BIOMES, type BiomeId } from '@/domain/biomes'
 import { CONTAINERS } from '@/domain/containers'
 import type { ContainerKind } from '@/domain/types'
 import type { Mode } from '@/persistence/project'
@@ -22,6 +23,7 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
   const { createEmpty, openDemo, open } = useProjects.getState()
   const [choosing, setChoosing] = useState(false)
   const [mode, setMode] = useState<Mode>('ecosystem')
+  const [biome, setBiome] = useState<BiomeId>('tropical')
 
   useGSAP(() => {
     gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
@@ -54,9 +56,20 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
           {choosing && (
             <div className="grid gap-3">
               <ModePicker mode={mode} onPick={setMode} />
+              <div>
+                <div role="group" aria-label="Bioma" className="flex">
+                  {BIOME_IDS.map((id) => (
+                    <button key={id} type="button" aria-pressed={biome === id} onClick={() => setBiome(id)}
+                      className={`h-9 grow rounded-md px-2 text-[15px] font-medium ${biome === id ? 'bg-ink text-paper' : 'text-muted hover:bg-line hover:text-ink'}`}>
+                      {BIOMES[id].name}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-[14px] text-muted">{BIOMES[biome].description}</p>
+              </div>
               <div role="group" aria-label="Elige un recipiente" className="grid grid-cols-4 gap-2">
                 {KINDS.map((kind) => (
-                  <button key={kind} type="button" title={CONTAINERS[kind].description} onClick={() => createEmpty(kind, mode)}
+                  <button key={kind} type="button" title={CONTAINERS[kind].description} onClick={() => createEmpty(kind, mode, biome)}
                     className="grid justify-items-center gap-1.5 rounded-lg border border-line bg-panel px-1 pt-3 pb-2 text-[15px] hover:border-muted">
                     <ContainerShape kind={kind} className="h-14 w-full" />
                     {CONTAINERS[kind].name}
@@ -65,9 +78,15 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
               </div>
             </div>
           )}
-          <button data-rise type="button" onClick={openDemo} className={`${option} border border-line bg-panel hover:border-muted`}>
+          <button data-rise type="button" onClick={() => openDemo()} className={`${option} border border-line bg-panel hover:border-muted`}>
             <Icon name="eye" /> Explorar ecosistema de demostración
           </button>
+          <div data-rise role="group" aria-label="Otras demostraciones" className="flex flex-wrap items-center gap-x-2 pl-5 text-muted">
+            También
+            {(['temperate', 'desert'] as const).map((id) => (
+              <button key={id} type="button" onClick={() => openDemo(id)} className={minor}>{BIOMES[id].demo.name}</button>
+            ))}
+          </div>
           <div data-rise className="mt-1 flex flex-wrap gap-x-2">
             {hasProjects && <button type="button" onClick={onOpenProjects} className={minor}>Todos los proyectos</button>}
             <ImportButton className={`${minor} flex items-center gap-2`}>Importar un archivo</ImportButton>

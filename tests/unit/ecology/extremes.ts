@@ -21,6 +21,8 @@ export const extremes: Extreme[] = [
 export function survivesExtreme([, environment, watering, container]: Extreme): void {
   const d = design(everything, environment, { container, relief: 0.25 })
   const s = createEcoState(d, { plantSize: 0.6 })
+  applyEcoAction(s, d, { type: 'introduce', fauna: 'springtails', count: 200 })
+  applyEcoAction(s, d, { type: 'introduce', fauna: 'isopods', count: 40 })
   const bad = new Set(violations(s))
   for (let day = 0; day < 120; day++) {
     if (watering > 0) applyEcoAction(s, d, { type: 'water', liters: watering })

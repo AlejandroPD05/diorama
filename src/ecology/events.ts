@@ -1,10 +1,11 @@
+import type { FaunaId } from '@/domain/fauna'
 import { dewPoint, vaporPressure } from './climate'
 import { type Grid, saturation } from './grid'
 import {
   CONDENSATION_EVENT_COOLDOWN, CONDENSATION_EVENT_LEVEL, COOL_SAMPLE_HOUR, DETERIORATION_EVENT_COOLDOWN, DETERIORATION_LEVELS,
   ENVIRONMENT_LEVELS, EVENT_CAPACITY, FUNGI_EVENT_COOLDOWN, LEAF_EVENT_COOLDOWN, REMAINS_SIZE, WARM_SAMPLE_HOUR, WATERING_MERGE_MINUTES,
 } from './params'
-import { type AdjustableMetric, type EcoEvent, type EcoEventKind, type EcoState, type FungusBody, MINUTES_PER_DAY, type PlantState } from './types'
+import { type AdjustableMetric, type EcoEvent, type EcoEventKind, type EcoState, type FaunaCause, type FungusBody, MINUTES_PER_DAY, type PlantState } from './types'
 
 /**
  * Registro de sucesos. No hay memoria auxiliar: los enfriamientos y la histéresis se leen del propio
@@ -21,6 +22,7 @@ import { type AdjustableMetric, type EcoEvent, type EcoEventKind, type EcoState,
  *  condensation   glassTemperature, dewPoint, grams
  *  adjustment     metric (AdjustableMetric), value: magnitud fijada a mano
  *  balance        stage ('reached' | 'lost'), days, cause (solo al perderlo; ver balance.ts)
+ *  fauna          fauna (FaunaId), stage ('introduced' | 'settled' | 'extinct'), count, cause (FaunaCause, solo al extinguirse)
  */
 export type EnvironmentMetric = keyof typeof ENVIRONMENT_LEVELS
 export type EnvironmentLevel = 'low' | 'normal' | 'high'
@@ -159,6 +161,16 @@ export function recordAdjustment(state: EcoState, metric: AdjustableMetric, valu
   const last = state.events.findLast((e) => e.kind === 'adjustment' && e.data.metric === metric)
   if (last && state.minutes - last.minutes < WATERING_MERGE_MINUTES) last.data = { metric, value }
   else pushEvent(state, 'adjustment', { metric, value })
+}
+
+export function recordFauna(state: EcoState, fauna: FaunaId, stage: 'introduced' | 'settled' | 'extinct', count: number, cause?: FaunaCause): void {
+  const last = state.events.at(-1)
+  // Soltar varias tandas seguidas es una sola introducción.
+  if (stage === 'introduced' && last?.kind === 'fauna' && last.data.fauna === fauna && last.data.stage === stage && state.minutes - last.minutes < WATERING_MERGE_MINUTES) {
+    last.data = { ...last.data, count: Number(last.data.count) + count }
+    return
+  }
+  pushEvent(state, 'fauna', { fauna, stage, count, ...(cause ? { cause } : {}) })
 }
 
 export function recordFertilizer(state: EcoState, units: number, value: number): void {

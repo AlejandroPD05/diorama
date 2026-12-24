@@ -9,7 +9,7 @@ test('el historial cuenta qué ha pasado y por qué', async ({ page }) => {
   await expect(page.getByText(/^Día 9$/)).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Historial' }).click()
   const dialog = page.getByRole('dialog', { name: 'Historial' })
-  await expect(dialog.locator('figure')).toHaveCount(6)
+  await expect(dialog.locator('figure')).toHaveCount(8)
 
   const week = await dialog.locator('figure[data-metric=soil] path.stroke-forest').getAttribute('d')
   await dialog.getByRole('button', { name: '24 horas' }).click()

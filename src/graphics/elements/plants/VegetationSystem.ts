@@ -2,26 +2,30 @@ import {
   BufferAttribute, BufferGeometry, Euler, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, Quaternion, Vector3, type Material,
 } from 'three'
 import { hash32 } from '@/core/rng'
+import { SPECIES } from '@/domain/species'
 import { isPlant, type DioramaDesign, type PlantElement, type PlantSpeciesId } from '@/domain/types'
 import type { EcoState } from '@/ecology/types'
 import { plantBounds } from '@/domain/extent'
 import { groundSampler, wetSampler } from '../core/ground'
 import { createGhostTint, tintGhost, type GhostTint } from '../core/materials'
 import { InstanceSink, SlotPool } from '../core/pool'
-import { createLeafMaterial, createMatMaterial, createMossMaterial, createStemMaterial, floraResources, LEAFY, type LeafySpecies } from '../core/resources'
+import { createLeafMaterial, createMatMaterial, createMossMaterial, createStemMaterial, floraResources, type FloraResources, type LeafySpecies } from '../core/resources'
 import { approach, DEFAULT_VISUAL, vigorOf, visualDelta, visualTarget, type VisualState } from '../core/visual'
 import { reliefOf } from '../hardscape/library'
 import type { PlantBuilder, PlantContext, PlantHabitat } from './context'
 import { buildCreeper } from './creeper'
+import { DESERT_BUILDERS } from './desert'
 import { buildFern } from './fern'
 import { buildFittonia } from './fittonia'
 import { buildMoss } from './moss'
 import { MossMatPool, MossMatWriter } from './mossMat'
 import { buildPeperomia } from './peperomia'
 import { buildSyngonium } from './syngonium'
+import { TEMPERATE_BUILDERS } from './temperate'
 
 const BUILDERS: Record<PlantSpeciesId, PlantBuilder> = {
   fern: buildFern, fittonia: buildFittonia, creeper: buildCreeper, broadleaf: buildPeperomia, climber: buildSyngonium, moss: buildMoss,
+  ...TEMPERATE_BUILDERS, ...DESERT_BUILDERS,
 }
 
 /** Tiempo de CPU por fotograma para reconstruir plantas por cambios ecológicos (ms). */
@@ -29,7 +33,7 @@ const FRAME_BUDGET = 2.2
 /** Altura máxima (dm) de piedra o tronco que el musgo cubre desde el suelo. */
 const MOSS_CLIMB = 0.13
 
-const isCarpet = (v: PlantSpeciesId) => v === 'moss' || v === 'creeper'
+const isCarpet = (v: PlantSpeciesId) => SPECIES[v].carpet === true
 
 interface Plant {
   el: PlantElement
@@ -50,7 +54,8 @@ const target: VisualState = { ...DEFAULT_VISUAL }
 export class VegetationSystem {
   readonly group = new Group()
   private readonly materials: Material[] = []
-  private readonly leafPools: Record<LeafySpecies, SlotPool>
+  private readonly resources: FloraResources
+  private readonly leafPools = new Map<LeafySpecies, SlotPool>()
   private readonly stems: SlotPool
   private readonly tufts: SlotPool
   private readonly mats: MossMatPool
@@ -68,19 +73,31 @@ export class VegetationSystem {
     const ghost = preview ? createGhostTint() : null
     this.ghost = ghost
     const r = floraResources.retain()
+    this.resources = r
     this.group.name = 'vegetation'
     const keep = <M extends Material>(m: M) => {
       this.materials.push(m)
       return m
     }
-    const pools = LEAFY.map((id) => [id, new SlotPool(r.leaf[id], keep(createLeafMaterial(r, id, ghost)), { depth: r.leafDepth, name: `leaves-${id}` })] as const)
-    this.leafPools = Object.fromEntries(pools) as Record<LeafySpecies, SlotPool>
     this.stems = new SlotPool(r.stem, keep(createStemMaterial(r, ghost)), { depth: r.stemDepth, name: 'stems' })
     this.tufts = new SlotPool(r.tuft, keep(createMossMaterial(r, ghost)), { castShadow: false, name: 'moss-tufts' })
     this.mats = new MossMatPool(keep(createMatMaterial(r, ghost)))
-    this.group.add(...pools.map(([, p]) => p.mesh), this.stems.mesh, this.tufts.mesh, this.mats.mesh)
+    this.group.add(this.stems.mesh, this.tufts.mesh, this.mats.mesh)
     this.materials.push(this.proxyMaterial)
     if (ghost) for (const m of this.group.children) m.castShadow = false
+  }
+
+  /** Hojas de una especie. Se crean con su primer ejemplar. */
+  private leafPool(id: LeafySpecies): SlotPool {
+    let pool = this.leafPools.get(id)
+    if (!pool) {
+      const material = createLeafMaterial(this.resources, id, this.ghost)
+      this.materials.push(material)
+      pool = new SlotPool(this.resources.leaf(id), material, { depth: this.resources.leafDepth, castShadow: !this.ghost, name: `leaves-${id}` })
+      this.leafPools.set(id, pool)
+      this.group.add(pool.mesh)
+    }
+    return pool
   }
 
   setValid(valid: boolean): void {
@@ -143,7 +160,7 @@ export class VegetationSystem {
 
   dispose(): void {
     for (const [id, plant] of [...this.plants]) this.removePlant(id, plant)
-    for (const p of [...Object.values(this.leafPools), this.stems, this.tufts]) p.dispose()
+    for (const p of [...this.leafPools.values(), this.stems, this.tufts]) p.dispose()
     this.mats.dispose()
     this.bushProxy.dispose()
     for (const m of this.materials) m.dispose()
@@ -158,7 +175,7 @@ export class VegetationSystem {
     this.stemSink.reset()
     this.matWriter.used = false
     const carpet = isCarpet(el.variant)
-    const origin = new Vector3(el.x, (el.variant === 'creeper' ? h.surface(el.x, el.z) : h.ground(el.x, el.z)) + el.yOffset, el.z)
+    const origin = new Vector3(el.x, (carpet && el.variant !== 'moss' ? h.surface(el.x, el.z) : h.ground(el.x, el.z)) + el.yOffset, el.z)
     this.rotation.setFromEuler(new Euler(el.rotation[0], el.rotation[1], el.rotation[2]))
     const rotation = this.rotation
     const offset = el.yOffset
@@ -182,7 +199,7 @@ export class VegetationSystem {
       this.tufts.set(el.id, this.leafSink)
       this.mats.set(el.id, this.matWriter)
     } else {
-      this.leafPools[el.variant].set(el.id, this.leafSink)
+      this.leafPool(el.variant).set(el.id, this.leafSink)
       this.stems.set(el.id, this.stemSink)
     }
     if (carpet) this.carpetProxy(plant, lifted, radius)
@@ -240,7 +257,7 @@ export class VegetationSystem {
       this.tufts.remove(el.id)
       this.mats.remove(el.id)
     } else {
-      this.leafPools[el.variant].remove(el.id)
+      this.leafPools.get(el.variant)?.remove(el.id)
       this.stems.remove(el.id)
     }
   }

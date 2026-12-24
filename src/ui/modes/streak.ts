@@ -7,9 +7,9 @@ type Cause = NonNullable<ReturnType<typeof balanceBreaker>>
 export const CAUSE_NAME: Record<Cause, string> = {
   empty: 'no hay ninguna planta viva', health: 'la salud media es baja',
   'light-low': 'falta luz', 'light-high': 'sobra luz', drought: 'falta agua', waterlogging: 'las raíces están encharcadas', 'dry-air': 'el aire está seco',
-  cold: 'hace frío', heat: 'hace calor', nutrients: 'el sustrato está empobrecido', crowding: 'las plantas se estorban',
+  cold: 'hace frío', heat: 'hace calor', nutrients: 'el sustrato está empobrecido', crowding: 'las plantas se estorban', 'humid-air': 'el aire está demasiado húmedo',
   'soil-drying': 'el sustrato se seca', 'nutrients-falling': 'los nutrientes disminuyen', 'waterlogged-base': 'sobra agua en el fondo',
-  'fungi-favourable': 'proliferan los hongos', decomposing: 'hay plantas muertas',
+  'fungi-favourable': 'proliferan los hongos', decomposing: 'hay plantas muertas', 'fauna-declining': 'mengua la fauna del suelo',
 }
 
 export const causeName = (cause: unknown): string | null => (typeof cause === 'string' && Object.hasOwn(CAUSE_NAME, cause) ? CAUSE_NAME[cause as Cause] : null)

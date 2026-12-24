@@ -62,3 +62,9 @@
 | D58 | Si el 3D falla, el ecosistema sigue avanzando | Diagnósticos, gráficas y proyectos no dependen de WebGL |
 | D59 | En Firefox se prueba solo el recorrido de aceptación | Cubre las funciones esenciales en un minuto; el resto de la batería corre en Chromium |
 | D60 | Un archivo importado entra siempre como proyecto nuevo | Reconocer «el mismo» proyecto obligaría a elegir qué versión se pierde |
+| D61 | La fauna son poblaciones por celda, no agentes | Mismo resultado a cualquier velocidad y coste fijo. Los animales de la escena son una muestra |
+| D62 | La fauna no se añade sola a los proyectos existentes | Cambiaría la evolución de terrarios ya guardados. Se suelta a mano |
+| D63 | El bioma es un campo opcional del diseño; sin él, tropical | Los proyectos anteriores siguen siendo válidos sin otra migración |
+| D64 | El bioma solo decide el arranque y el orden de la biblioteca | Nada impide un helecho en el desierto: el modelo ya enseña lo que pasa |
+| D65 | Las suculentas alargan la turgencia en vez de guardar litros | Un depósito por planta obligaría a rehacer el balance de agua. El efecto visible es el mismo |
+| D66 | La tapa se mueve con la ventilación | Una apertura del 100 % con la tapa dibujada cerrada contradecía al modelo |

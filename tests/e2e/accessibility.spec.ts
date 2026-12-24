@@ -35,7 +35,7 @@ for (const theme of ['clara', 'oscura'] as const) {
     await page.getByRole('button', { name: 'Experimentación' }).click()
     await page.getByRole('button', { name: '¿Y si…?' }).click()
     await page.getByRole('button', { name: 'Calcular' }).click()
-    await expect(page.locator('dialog figure')).toHaveCount(6, { timeout: 30_000 })
+    await expect(page.locator('dialog figure')).toHaveCount(8, { timeout: 30_000 })
     expect.soft(await audit(page), 'proyecciones').toEqual([])
     await page.keyboard.press('Escape')
 

@@ -5,9 +5,14 @@
  * interior del recipiente. Ángulos en radianes.
  */
 
+import type { BiomeId } from './biomes'
+
 export type ContainerKind = 'dome' | 'sphere' | 'cylinder' | 'box'
 export type SubstrateMaterial = 'gravel' | 'sand' | 'organic' | 'soil'
-export type PlantSpeciesId = 'fern' | 'fittonia' | 'creeper' | 'broadleaf' | 'climber' | 'moss'
+export type PlantSpeciesId =
+  | 'fern' | 'fittonia' | 'creeper' | 'broadleaf' | 'climber' | 'moss'
+  | 'ivy' | 'oxalis' | 'hartstongue' | 'sedge'
+  | 'cactus' | 'cereus' | 'echeveria' | 'haworthia'
 export type RockVariant = 'boulder' | 'slab' | 'pebbles'
 export type WoodVariant = 'trunk' | 'branch' | 'roots'
 export type ElementCategory = 'plant' | 'moss' | 'rock' | 'wood' | 'water'
@@ -78,6 +83,8 @@ export interface EnvironmentSettings {
 
 /** Diseño del terrario: todo lo que decide el usuario. No contiene estado ecológico. */
 export interface DioramaDesign {
+  /** Bioma con el que empezó; sin él, tropical. */
+  biome?: BiomeId
   container: ContainerKind
   substrate: SubstrateLayer[]
   terrain: Terrain

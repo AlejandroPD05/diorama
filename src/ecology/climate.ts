@@ -107,7 +107,8 @@ export function exchangeVapor(state: EcoState, grid: Grid, env: EnvironmentSetti
     const p = state.plants[g.id]
     const alive = p?.alive === true
     const leafArea = alive ? (p.size * g.scale) ** 2 : 0
-    const stomata = alive ? (STOMATA_NIGHT + (1 - STOMATA_NIGHT) * Math.min(1, canopyLight[i] / STOMATA_FULL_LIGHT)) * p.hydration : 0
+    const lit = Math.min(1, canopyLight[i] / STOMATA_FULL_LIGHT)
+    const stomata = alive ? (STOMATA_NIGHT + (1 - STOMATA_NIGHT) * (g.spec.nightStomata ? 1 - lit : lit)) * p.hydration : 0
     const demand = (g.spec.waterUse * leafArea * stomata * DT_DAY) / TRANSPIRATION_VPD
     for (let k = g.rootFrom; k < g.rootTo; k++) {
       const c = grid.rootCell[k]

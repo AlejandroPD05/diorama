@@ -1,9 +1,9 @@
 import { clamp, clamp01, smoothstep } from '@/core/math'
-import type { Tolerance } from '@/domain/species'
+import { dislikesHumidAir, type Tolerance } from '@/domain/species'
 import { recordDeath, recordDecomposition, recordDeterioration, recordNewLeaf } from './events'
 import { type Grid, type PlantGeometry, saturation } from './grid'
 import {
-  COLIMITATION, CORPSE_TAU_DAYS, DIEBACK_HEALTH, DIEBACK_RATE, DRY_AIR_WILT, DT_DAY, FREE_CROWDING, HEALTH_RATE, HEALTHY_RESPONSE, HUMID_AIR_PENALTY,
+  COLIMITATION, CORPSE_TAU_DAYS, DIEBACK_HEALTH, DIEBACK_RATE, DRY_AIR_WILT, DT_DAY, FREE_CROWDING, HEALTH_RATE, HEALTHY_RESPONSE, HUMID_AIR_HARM, HUMID_AIR_PENALTY,
   HYDRATION_GAIN_HOURS, HYDRATION_LOSS_HOURS, INITIAL_PLANT_HEALTH, LEAF_MIN_HEALTH, LEAVES_AT_FULL_SIZE, LETHAL_TARGET,
   LIMITING_THRESHOLD, MAX_SPREAD, MIN_PLANT_SIZE, NUTRIENT_MAINTENANCE, relaxation, STRESS_LITTER, WILT_DAMAGE,
 } from './params'
@@ -41,13 +41,12 @@ export function surroundings(state: EcoState, grid: Grid, g: PlantGeometry): { s
   return { ...local }
 }
 
-const LOSS_STEP = relaxation(HYDRATION_LOSS_HOURS)
 const GAIN_STEP = relaxation(HYDRATION_GAIN_HOURS)
 
 function updateHydration(p: PlantState, g: PlantGeometry): void {
   const supply = deficitResponse(local.soil, g.spec.soilMoisture)
   const target = supply * (1 - DRY_AIR_WILT * (1 - deficitResponse(local.humidity, g.spec.airHumidity)))
-  p.hydration += (target - p.hydration) * (target < p.hydration ? LOSS_STEP : GAIN_STEP)
+  p.hydration += (target - p.hydration) * (target < p.hydration ? relaxation(HYDRATION_LOSS_HOURS * (g.spec.waterStorage ?? 1)) : GAIN_STEP)
 }
 
 /** Escribe en `responses` lo bien que cubre el entorno cada necesidad de la planta. Requiere `sampleSurroundings`. */
@@ -56,14 +55,16 @@ function respond(state: EcoState, grid: Grid, i: number, p: PlantState): void {
   const s = g.spec
   responses[0] = deficitResponse(p.lightAverage, s.light)
   responses[1] = excessResponse(p.lightAverage, s.light)
-  // La sequía se nota por el suelo y, con retraso, por la turgencia.
-  responses[2] = (deficitResponse(local.soil, s.soilMoisture) + p.hydration) / 2
+  // La sequía se nota por el suelo y, con retraso, por la turgencia. Quien guarda agua apenas nota el suelo.
+  const direct = 0.5 / (s.waterStorage ?? 1)
+  responses[2] = direct * deficitResponse(local.soil, s.soilMoisture) + (1 - direct) * p.hydration
   responses[3] = excessResponse(local.soil, s.soilMoisture)
   responses[4] = deficitResponse(local.humidity, s.airHumidity)
   responses[5] = deficitResponse(local.temperature, s.temperature)
   responses[6] = excessResponse(local.temperature, s.temperature)
   responses[7] = nutrientResponse(rootFertility(state, grid, g))
   responses[8] = 1 - (1 - s.crowdingTolerance) * clamp01(grid.scratch.crowding[i] - FREE_CROWDING)
+  responses[9] = dislikesHumidAir(s) ? 1 - HUMID_AIR_HARM * (1 - excessResponse(local.humidity, s.airHumidity)) : 1
 }
 
 /** Tensión (0–1) que causa cada factor en una planta. Solo lee. */
@@ -86,9 +87,11 @@ function evaluate(state: EcoState, grid: Grid, i: number, p: PlantState): number
 
 /** Mínimo de Liebig suavizado: manda el factor peor, pero los demás también frenan. */
 function growthResponse(minimum: number, g: PlantGeometry): number {
+  // El último factor, el aire saturado, solo cuenta en las especies a las que daña.
+  const count = dislikesHumidAir(g.spec) ? responses.length : responses.length - 1
   let sum = 0
-  for (const r of responses) sum += r
-  const mean = sum / responses.length
+  for (let f = 0; f < count; f++) sum += responses[f]
+  const mean = sum / count
   const humid = 1 - HUMID_AIR_PENALTY * (1 - excessResponse(local.humidity, g.spec.airHumidity))
   return minimum * (1 - COLIMITATION + COLIMITATION * mean) * humid
 }

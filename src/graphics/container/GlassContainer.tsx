@@ -1,19 +1,24 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo } from 'react'
-import { BackSide, FrontSide, type IUniform } from 'three'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { BackSide, FrontSide, type BufferGeometry, type Group, type IUniform, type Material, type Mesh } from 'three'
 import type { ContainerKind } from '@/domain/types'
 import { clamp01 } from '@/core/math'
 import { RENDER_ORDER, type GetEco } from '../contracts'
 import { stage } from '../shared/studio'
 import { createCorkMaterial, createMistMaterial, createShellMaterial, createSolidMaterial, createWoodMaterial } from './materials'
-import { buildVessel, FLOOR_Y, vesselFootprint } from './profiles'
+import { buildVessel, DOME_RIM, FLOOR_Y, lidPose, vesselFootprint, type VesselPart } from './profiles'
 
 export { FLOOR_Y } from './profiles'
 
 export interface GlassContainerProps {
   kind: ContainerKind
+  /** Apertura de la tapa, 0–1. */
+  opening: number
   getEco: GetEco
 }
+
+/** El corcho nace del surco de la peana. */
+const WEDGE_FOOT = 0.045
 
 const noRaycast = () => undefined
 
@@ -23,17 +28,42 @@ function publishStage(kind: ContainerKind): void {
   stage.uFootprint.value.set(x, z, round, 0)
 }
 
+function poseLid(kind: ContainerKind, opening: number, lid: Group | null, wedge: Mesh | null): void {
+  const { position, tilt, gap } = lidPose(kind, opening)
+  lid?.position.set(...position)
+  lid?.rotation.set(0, 0, tilt)
+  if (!wedge) return
+  wedge.visible = gap > 0.02
+  wedge.scale.set(1, gap + WEDGE_FOOT, 1)
+}
+
 /** El vaho persigue al valor simulado: con la simulación acelerada no parpadea. */
 function easeMist(mist: IUniform<number>, goal: number, dt: number): void {
   const next = mist.value + (goal - mist.value) * (1 - Math.exp(-dt / 0.6))
   mist.value = goal <= 0 && next < 0.002 ? 0 : next
 }
 
+type Materials = Record<'shellBack' | 'shellFront' | 'solid' | 'mistBack' | 'mistFront' | 'wood' | 'cork', Material>
+
+function Part({ part, materials }: { part: VesselPart; materials: Materials }) {
+  return (
+    <>
+      {part.shell && <mesh geometry={part.shell} material={materials.shellBack} renderOrder={RENDER_ORDER.glassBack} raycast={noRaycast} />}
+      {part.mist && <mesh geometry={part.mist} material={materials.mistBack} renderOrder={RENDER_ORDER.glassBack + 1} raycast={noRaycast} />}
+      {part.mist && <mesh geometry={part.mist} material={materials.mistFront} renderOrder={RENDER_ORDER.condensation} raycast={noRaycast} />}
+      {part.shell && <mesh geometry={part.shell} material={materials.shellFront} renderOrder={RENDER_ORDER.glassFront} raycast={noRaycast} />}
+      {part.solid && <mesh geometry={part.solid} material={materials.solid} renderOrder={RENDER_ORDER.glassFront + 1} raycast={noRaycast} />}
+      {part.wood && <mesh geometry={part.wood} material={materials.wood} castShadow receiveShadow raycast={noRaycast} />}
+      {part.cork && <mesh geometry={part.cork} material={materials.cork} castShadow receiveShadow raycast={noRaycast} />}
+    </>
+  )
+}
+
 /**
  * Recipiente de vidrio. La pared se dibuja dos veces (fondo antes del contenido, frente después) con
  * mezcla premultiplicada y sin escribir profundidad, de modo que nunca oculta el interior.
  */
-export function GlassContainer({ kind, getEco }: GlassContainerProps) {
+export function GlassContainer({ kind, opening, getEco }: GlassContainerProps) {
   const vessel = useMemo(() => buildVessel(kind), [kind])
   const mist = useMemo<IUniform<number>>(() => ({ value: 0 }), [])
   const materials = useMemo(() => {
@@ -52,23 +82,34 @@ export function GlassContainer({ kind, getEco }: GlassContainerProps) {
 
   useLayoutEffect(() => publishStage(kind), [kind])
   useEffect(() => () => {
-    for (const g of [vessel.shell, vessel.solid, vessel.mist, vessel.wood, vessel.cork]) g?.dispose()
+    for (const g of [...Object.values(vessel.body), ...Object.values(vessel.lid), vessel.wedge] as (BufferGeometry | null)[]) g?.dispose()
   }, [vessel])
   useEffect(() => () => {
     for (const m of Object.values(materials)) m.dispose()
   }, [materials])
 
-  useFrame((_, delta) => easeMist(mist, clamp01(getEco().condensation), Math.min(delta, 0.1)))
+  const lid = useRef<Group>(null)
+  const wedge = useRef<Mesh>(null)
+  /** Apertura que se está viendo; negativa hasta el primer fotograma, que no se anima. */
+  const shown = useRef(-1)
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.1)
+    easeMist(mist, clamp01(getEco().condensation), dt)
+    if (shown.current === opening) return
+    const next = shown.current < 0 ? opening : shown.current + (opening - shown.current) * (1 - Math.exp(-dt / 0.22))
+    shown.current = Math.abs(next - opening) < 0.0005 ? opening : next
+    poseLid(kind, shown.current, lid.current, wedge.current)
+  })
+  useLayoutEffect(() => poseLid(kind, Math.max(0, shown.current), lid.current, wedge.current), [kind])
 
   return (
     <group name="vessel">
-      <mesh geometry={vessel.shell} material={materials.shellBack} renderOrder={RENDER_ORDER.glassBack} raycast={noRaycast} />
-      <mesh geometry={vessel.mist} material={materials.mistBack} renderOrder={RENDER_ORDER.glassBack + 1} raycast={noRaycast} />
-      <mesh geometry={vessel.mist} material={materials.mistFront} renderOrder={RENDER_ORDER.condensation} raycast={noRaycast} />
-      <mesh geometry={vessel.shell} material={materials.shellFront} renderOrder={RENDER_ORDER.glassFront} raycast={noRaycast} />
-      <mesh geometry={vessel.solid} material={materials.solid} renderOrder={RENDER_ORDER.glassFront + 1} raycast={noRaycast} />
-      {vessel.wood && <mesh geometry={vessel.wood} material={materials.wood} castShadow receiveShadow raycast={noRaycast} />}
-      {vessel.cork && <mesh geometry={vessel.cork} material={materials.cork} castShadow receiveShadow raycast={noRaycast} />}
+      <Part part={vessel.body} materials={materials} />
+      <group ref={lid} name="lid">
+        <Part part={vessel.lid} materials={materials} />
+      </group>
+      {vessel.wedge && <mesh ref={wedge} geometry={vessel.wedge} material={materials.cork} position={[DOME_RIM, -WEDGE_FOOT, 0]} castShadow receiveShadow raycast={noRaycast} />}
     </group>
   )
 }

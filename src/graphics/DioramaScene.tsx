@@ -33,7 +33,7 @@ export function DioramaScene({ design, getEco, getLight, theme }: SceneProps & {
           <PondPicker element={e} design={design} events={editing.elements} />
         </Fragment>
       ))}
-      <GlassContainer kind={design.container} getEco={getEco} />
+      <GlassContainer kind={design.container} opening={design.environment.ventilation} getEco={getEco} />
       <WaterDrops design={design} />
       <EditorOverlay design={design} getEco={getEco} brush={editing.brush} />
     </>

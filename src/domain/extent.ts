@@ -51,6 +51,8 @@ interface Core {
 const CORES: Record<DioramaElement['variant'], Core> = {
   moss: { half: 0, radius: 0.1 }, creeper: { half: 0, radius: 0.07 }, fern: { half: 0, radius: 0.08 },
   fittonia: { half: 0, radius: 0.09 }, broadleaf: { half: 0, radius: 0.09 }, climber: { half: 0, radius: 0.07 },
+  ivy: { half: 0, radius: 0.07 }, oxalis: { half: 0, radius: 0.07 }, hartstongue: { half: 0, radius: 0.08 }, sedge: { half: 0, radius: 0.08 },
+  cactus: { half: 0, radius: 0.16 }, cereus: { half: 0, radius: 0.14 }, echeveria: { half: 0, radius: 0.14 }, haworthia: { half: 0, radius: 0.1 },
   boulder: { half: 0, radius: 0.32 }, slab: { half: 0.14, radius: 0.28 }, pebbles: { half: 0, radius: 0.16 },
   trunk: { half: 0.55, radius: 0.13 }, branch: { half: 0.4, radius: 0.06 }, roots: { half: 0, radius: 0.2 },
   pond: { half: 0, radius: 0.8 },

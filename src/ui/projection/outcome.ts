@@ -24,14 +24,14 @@ export function divergence(a: Projection, b: Projection, margin = 0.03): number 
 
 export interface EventGroup { first: EcoEvent; count: number; until: number }
 
-const NOTABLE: readonly EcoEventKind[] = ['death', 'deterioration', 'environment', 'fungi', 'decomposition']
+const NOTABLE: readonly EcoEventKind[] = ['death', 'deterioration', 'environment', 'fungi', 'decomposition', 'fauna']
 
 /** Sucesos reseñables sin repetir: ocho musgos que empeoran son una línea con su plazo. */
 export function groupEvents(events: readonly EcoEvent[]): EventGroup[] {
   const groups = new Map<string, EventGroup>()
   for (const e of events) {
     if (!NOTABLE.includes(e.kind)) continue
-    const key = [e.kind, e.data.species, e.data.metric, e.data.level, e.data.stage].join()
+    const key = [e.kind, e.data.species, e.data.metric, e.data.level, e.data.stage, e.data.fauna].join()
     const group = groups.get(key)
     if (group) {
       group.count++

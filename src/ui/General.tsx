@@ -7,6 +7,7 @@ import { Icon } from './Icon'
 
 const DRIFT_NAME: Record<HistoryKey, string> = {
   temperature: 'la temperatura', humidity: 'la humedad del aire', soil: 'la humedad del sustrato', light: 'la luz', nutrients: 'los nutrientes', health: 'la salud de las plantas',
+  springtails: 'la población de colémbolos', isopods: 'la población de cochinillas',
 }
 const stabilityLabel = (v: number) => (v >= 0.8 ? 'Alta' : v >= 0.5 ? 'Media' : 'Baja')
 

@@ -1,7 +1,8 @@
 import type { Assessment } from '@/ecology'
 import { BALANCE_HEALTH } from '@/ecology/params'
-import type { Diagnosis, DiagnosisKind, PlantState, Severity } from '@/ecology/types'
-import { celsius, decimal, liters, percent } from './format'
+import type { Diagnosis, DiagnosisKind, FaunaCause, PlantState, Severity } from '@/ecology/types'
+import { FAUNA_CAUSE, faunaName } from './fauna'
+import { celsius, count, decimal, liters, percent } from './format'
 import { plantList, speciesName } from './names'
 
 export const SEVERITY_LABEL: Record<Severity, string> = { info: 'Observación', notice: 'Leve', warning: 'Importante', critical: 'Grave' }
@@ -66,6 +67,11 @@ export function describeDiagnosis(d: Diagnosis, plants: readonly PlantState[]): 
       explanation: `Afecta a ${affected}. Junto a la más afectada el aire está al ${percent(n('value'))} y su especie pide al menos un ${percent(n('need'))}.`,
       intervention: 'Cierra más la tapa: el agua que se evapora del suelo volverá a humedecer el aire.',
     }),
+    'humid-air': () => ({
+      title: 'El aire está demasiado húmedo',
+      explanation: `Afecta a ${affected}. Junto a la más afectada el aire está al ${percent(n('value'))} y su especie, de clima árido, tolera bien hasta un ${percent(n('need'))}.`,
+      intervention: 'Abre la tapa para que salga la humedad y riega menos.',
+    }),
     cold: () => ({
       title: 'Hace demasiado frío',
       explanation: `Afecta a ${affected}. La más afectada está a ${celsius(n('value'))} y su especie prefiere al menos ${celsius(n('need'))}.`,
@@ -106,6 +112,14 @@ export function describeDiagnosis(d: Diagnosis, plants: readonly PlantState[]): 
       explanation: `La humedad (${percent(n('soil'))}) y la materia orgánica los favorecen en un ${percent(n('share'))} del suelo. ${n('bodies') > 0 ? `Hay ${n('bodies')} ${n('bodies') === 1 ? 'seta' : 'setas'} a la vista.` : 'Aún no han dado setas.'}`,
       intervention: 'No hace falta intervenir: descomponen restos y devuelven nutrientes. Para frenarlos, abre la tapa y riega menos.',
     }),
+    'fauna-declining': () => {
+      const cause = FAUNA_CAUSE[d.data.cause as FaunaCause]
+      return {
+        title: 'La fauna del suelo está menguando',
+        explanation: `${faunaName(d.data.fauna)}: quedan ${count(n('count'))} y pierden un ${percent(n('perDay'))} al día. ${cause.explain(n('value'))}`,
+        intervention: cause.remedy,
+      }
+    },
     decomposing: () => ({
       title: 'Hay plantas en descomposición',
       explanation: `${affected}, sin vida: sus restos pasan a ser materia orgánica del suelo.`,

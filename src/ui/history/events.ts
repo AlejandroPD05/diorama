@@ -1,5 +1,6 @@
-import type { EcoEvent, EcoEventKind, PlantState, StressFactor } from '@/ecology/types'
-import { celsius, decimal, healthLabel, milliliters, percent, STRESS_LABEL } from '../format'
+import type { EcoEvent, EcoEventKind, FaunaCause, PlantState, StressFactor } from '@/ecology/types'
+import { celsius, count, decimal, healthLabel, milliliters, percent, STRESS_LABEL } from '../format'
+import { FAUNA_CAUSE, faunaName } from '../fauna'
 import { causeName } from '../modes/streak'
 import { speciesName } from '../names'
 
@@ -8,6 +9,7 @@ export const EVENT_FILTERS = [
   { id: 'leaves', label: 'Hojas nuevas', kinds: ['new-leaf'] },
   { id: 'deterioration', label: 'Deterioro', kinds: ['deterioration', 'death'] },
   { id: 'fungi', label: 'Hongos', kinds: ['fungi'] },
+  { id: 'fauna', label: 'Fauna', kinds: ['fauna'] },
   { id: 'environment', label: 'Ambiente', kinds: ['environment', 'condensation', 'adjustment'] },
   { id: 'decomposition', label: 'Descomposición', kinds: ['decomposition'] },
   { id: 'balance', label: 'Equilibrio', kinds: ['balance'] },
@@ -51,6 +53,13 @@ export function describeEvent(e: EcoEvent, plants: readonly PlantState[]): { tit
       return e.data.metric === 'nutrients'
         ? { title: 'Nutrientes fijados a mano', detail: `Quedan al ${percent(n('value'))}.` }
         : { title: 'Humedad del sustrato fijada a mano', detail: `Queda al ${percent(n('value'))}.` }
+    case 'fauna': {
+      const name = faunaName(e.data.fauna)
+      if (e.data.stage === 'introduced') return { title: `${name}: suelta`, detail: `${count(n('count'))} individuos repartidos por el suelo.` }
+      if (e.data.stage === 'settled') return { title: `${name}: población asentada`, detail: `Se reproducen aquí: ya son unos ${count(n('count'))}.` }
+      const why = Object.hasOwn(FAUNA_CAUSE, String(e.data.cause)) ? FAUNA_CAUSE[e.data.cause as FaunaCause].reason : null
+      return { title: `${name}: no queda ninguna`, detail: why ? `Lo que más les ha faltado: ${why}.` : 'Las condiciones no les iban.' }
+    }
     case 'balance': {
       const days = Math.floor(n('days'))
       if (e.data.stage === 'reached') return { title: `${days} días en equilibrio`, detail: 'Plantas sanas y ningún problema importante en todo ese tiempo.' }

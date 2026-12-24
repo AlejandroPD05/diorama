@@ -5,6 +5,7 @@ import { isPlant, type DioramaDesign, type DioramaElement } from '@/domain/types
 import type { EcoState } from '@/ecology/types'
 import type { GetEco, SceneProps } from '@/graphics/contracts'
 import { setFloraTime } from './core/materials'
+import { FaunaSystem } from './ground/FaunaSystem'
 import { FungiSystem } from './ground/FungiSystem'
 import { LitterSystem } from './ground/LitterSystem'
 import { HardscapeSystem } from './hardscape/HardscapeSystem'
@@ -82,6 +83,7 @@ function SystemView<T extends System>({ create, design, getEco, events, valid }:
 const createVegetation = () => new VegetationSystem()
 const createHardscape = () => new HardscapeSystem()
 const createFungi = () => new FungiSystem()
+const createFauna = () => new FaunaSystem()
 const createLitter = () => new LitterSystem()
 
 /** Todas las plantas y musgos del diseño. */
@@ -97,6 +99,11 @@ export function Hardscape({ design, getEco, events }: ElementsProps) {
 /** Cuerpos fructíferos del motor ecológico. */
 export function Fungi({ design, getEco }: SceneProps) {
   return <SystemView create={createFungi} design={design} getEco={getEco} />
+}
+
+/** Cochinillas y colémbolos, repartidos como dice el motor. */
+export function Fauna({ design, getEco }: SceneProps) {
+  return <SystemView create={createFauna} design={design} getEco={getEco} />
 }
 
 /** Hojas caídas según la materia orgánica de cada celda. */
@@ -133,6 +140,7 @@ export function TerrariumElements({ design, getEco, events }: ElementsProps) {
       <Vegetation design={design} getEco={getEco} events={events} />
       <Fungi design={design} getEco={getEco} />
       <LeafLitter design={design} getEco={getEco} />
+      <Fauna design={design} getEco={getEco} />
     </>
   )
 }

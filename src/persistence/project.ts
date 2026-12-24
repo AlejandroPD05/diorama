@@ -1,3 +1,4 @@
+import { BIOME_IDS } from '@/domain/biomes'
 import { CATALOG } from '@/domain/catalog'
 import { CONTAINERS } from '@/domain/containers'
 import { SPECIES } from '@/domain/species'
@@ -7,7 +8,7 @@ import { createHistory } from '@/ecology/history'
 import { type EcoCells, type EcoState, HISTORY_CAPACITY, HISTORY_KEYS, SEVERITIES, STRESS_FACTORS, SYSTEM_DIAGNOSES } from '@/ecology/types'
 import { flag, InvalidData, list, number, numbers, oneOf, record, text, type Json } from './check'
 
-export const PROJECT_VERSION = 3
+export const PROJECT_VERSION = 4
 
 /** Modos de uso (§13). */
 export const PROJECT_MODES = ['creative', 'ecosystem', 'experiment'] as const
@@ -51,6 +52,19 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (old) => ({ ...old, eco: { ...(old.eco as Json | undefined), version: 2, history: createHistory(), diagnoses: [] } }),
   // La 3 añade los modos de uso, la racha de equilibrio y el control de la humedad del aire.
   2: (old) => ({ ...old, mode: 'ecosystem', viewHour: DEFAULT_VIEW_HOUR, design: withHeldHumidity(old.design), eco: { ...(old.eco as Json | undefined), version: 3, balance: { hours: 0, best: 0 } } }),
+  // La 4 añade la fauna del suelo: no había ninguna.
+  3: (old) => ({ ...old, eco: withoutFauna(old.eco) }),
+}
+
+function withoutFauna(value: unknown): Json {
+  const eco = { ...(value as Json | undefined), version: 4 } as Json
+  const none = (like: unknown) => (Array.isArray(like) ? like.map(() => 0) : [])
+  const { cells, history } = eco as { cells?: Json; history?: Json }
+  return {
+    ...eco,
+    cells: { ...cells, springtails: none(cells?.fungi), isopods: none(cells?.fungi) },
+    history: { ...history, springtails: none(history?.soil), isopods: none(history?.soil) },
+  }
 }
 
 export type ParseFailure = 'damaged' | 'newer'
@@ -129,6 +143,7 @@ function readDesign(value: unknown): DioramaDesign {
   const environment = record(d.environment, 'design.environment')
   const ids = new Set<string>()
   return {
+    ...(d.biome === undefined ? {} : { biome: oneOf(d.biome, BIOME_IDS, 'design.biome') }),
     container: oneOf(d.container, Object.keys(CONTAINERS) as ContainerKind[], 'design.container'),
     substrate: list(d.substrate, 'design.substrate').map((l, i) => {
       const layer = record(l, `design.substrate[${i}]`)
@@ -166,7 +181,7 @@ function readElement(value: unknown, path: string): DioramaElement {
   } as DioramaElement
 }
 
-const EVENT_KINDS = ['watering', 'fungi', 'new-leaf', 'deterioration', 'death', 'environment', 'decomposition', 'condensation', 'adjustment', 'balance'] as const
+const EVENT_KINDS = ['watering', 'fungi', 'new-leaf', 'deterioration', 'death', 'environment', 'decomposition', 'condensation', 'adjustment', 'balance', 'fauna'] as const
 const PLANT_NUMBERS = ['size', 'health', 'hydration', 'daysDead', 'ageDays', 'spread', 'lightAverage', 'growthPerDay', 'stress', 'leaves'] as const
 const ECO_NUMBERS = ['minutes', 'rng', 'glassTemperature', 'glassWater', 'condensation', 'drainageWater', 'daylight', 'nextEventId'] as const
 
@@ -176,7 +191,7 @@ const ECO_NUMBERS = ['minutes', 'rng', 'glassTemperature', 'glassWater', 'conden
  */
 function readEco(value: unknown, design: DioramaDesign): EcoState {
   const s = record(value, 'eco')
-  oneOf(s.version, [3], 'eco.version')
+  oneOf(s.version, [4], 'eco.version')
   const model = createEcoState(design)
   for (const key of ECO_NUMBERS) number(s[key], `eco.${key}`, key === 'glassTemperature' ? -Infinity : 0)
   const cells = record(s.cells, 'eco.cells')

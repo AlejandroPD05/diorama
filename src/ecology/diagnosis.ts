@@ -1,15 +1,17 @@
 import { clamp01 } from '@/core/math'
+import { FAUNA_IDS } from '@/domain/fauna'
 import type { EnvironmentSettings } from '@/domain/types'
 import type { Tolerance } from '@/domain/species'
 import { meanSaturation } from './events'
+import { faunaCount, faunaLimit } from './fauna'
 import { type Grid, saturation } from './grid'
 import { dailyMeanLight, overlapFraction } from './light'
 import {
-  DIAGNOSIS_LINGER, DRYING, FLOOD_MARGIN, FRUITING_BIOMASS, FUNGI_SHARE, IMPOVERISHING, NOTABLE_STRESS, REMAINS_SIZE, SEVERITY, SHADE_HEIGHT_RANGE,
+  DIAGNOSIS_LINGER, DRYING, FAUNA_DECLINE, FLOOD_MARGIN, FRUITING_BIOMASS, FUNGI_SHARE, IMPOVERISHING, NOTABLE_STRESS, REMAINS_SIZE, SEVERITY, SHADE_HEIGHT_RANGE,
 } from './params'
 import { surroundings, tensions } from './plants'
 import { rootFertility } from './nutrients'
-import { type AdjustableMetric, type Diagnosis, type DiagnosisKind, type EcoState, HISTORY_INTERVAL, type PlantState, type Severity, STRESS_FACTORS, type StressFactor } from './types'
+import { type AdjustableMetric, type Diagnosis, type DiagnosisKind, type EcoState, HISTORY_INTERVAL, MINUTES_PER_DAY, type PlantState, type Severity, STRESS_FACTORS, type StressFactor } from './types'
 
 /**
  * Diagnósticos: qué pasa ahora y por qué, leído del propio modelo. Cada tipo aparece una sola vez mientras dura
@@ -26,12 +28,13 @@ import { type AdjustableMetric, type Diagnosis, type DiagnosisKind, type EcoStat
  *  waterlogged-base     excess (L), capacity (L)
  *  fungi-favourable     share (fracción del suelo), bodies, soil, organic
  *  decomposing          count
+ *  fauna-declining      fauna (FaunaId), count, perDay, cause (FaunaCause), value (medida de esa causa donde viven)
  */
 export function updateDiagnoses(state: EcoState, grid: Grid, env: EnvironmentSettings): void {
   const previous = new Map(state.diagnoses.map((d) => [d.kind, d.since]))
   const found = [
     ...plantFactors(state, grid, previous, dailyMeanLight(env)), drying(state, grid, previous), impoverishing(state, previous), flooded(state, grid, previous),
-    fungi(state, grid, previous), decomposing(state),
+    fungi(state, grid, previous), decomposing(state), declining(state, grid, previous),
   ].filter((d) => d !== null)
   const has = (kind: DiagnosisKind) => found.some((d) => d.kind === kind)
   const lingering = state.diagnoses.filter((d) => isPlantFactor(d.kind) && !has(d.kind) && state.minutes - d.seen < DIAGNOSIS_LINGER
@@ -93,6 +96,7 @@ function evidence(state: EcoState, grid: Grid, factor: StressFactor, index: numb
     case 'drought': return against(around.soil, g.spec.soilMoisture, 1)
     case 'waterlogging': return against(around.soil, g.spec.soilMoisture, 2)
     case 'dry-air': return against(around.humidity, g.spec.airHumidity, 1)
+    case 'humid-air': return against(around.humidity, g.spec.airHumidity, 2)
     case 'cold': return against(around.temperature, g.spec.temperature, 1)
     case 'heat': return against(around.temperature, g.spec.temperature, 2)
     case 'nutrients': return { value: rootFertility(state, grid, g), need: 1 }
@@ -176,6 +180,24 @@ function flooded(state: EcoState, grid: Grid, previous: Previous): Finding | nul
   if (excess <= (previous.has('waterlogged-base') ? 0 : FLOOD_MARGIN)) return null
   const severity = meanSaturation(state, grid) > 1 ? 'warning' : 'notice'
   return { kind: 'waterlogged-base', severity, plants: [], data: { excess, capacity: grid.drainageCapacity } }
+}
+
+/**
+ * El grupo que más ha menguado en las últimas 24 h: de noche o al amanecer cualquiera va a menos, y eso no es un
+ * problema. La causa sí es la de ahora, medida en las celdas donde vive.
+ */
+function declining(state: EcoState, grid: Grid, previous: Previous): Finding | null {
+  const threshold = previous.has('fauna-declining') ? FAUNA_DECLINE.leave : FAUNA_DECLINE.enter
+  const day = MINUTES_PER_DAY / HISTORY_INTERVAL
+  const worst = FAUNA_IDS.flatMap((fauna) => {
+    const count = faunaCount(state, fauna)
+    const past = state.history[fauna].at(-1 - day) ?? 0
+    return count > 0 && past > 0 ? [{ fauna, count, perDay: 1 - count / past }] : []
+  }).filter((f) => f.perDay > threshold).sort((a, b) => b.perDay - a.perDay)[0]
+  if (!worst) return null
+  const { cause, value } = faunaLimit(state, grid, worst.fauna)
+  // Quedarse sin comida tras multiplicarse es el ajuste normal de una población, no un problema.
+  return { kind: 'fauna-declining', severity: cause === 'food' ? 'info' : 'notice', plants: [], data: { ...worst, cause, value } }
 }
 
 function fungi(state: EcoState, grid: Grid, previous: Previous): Finding | null {

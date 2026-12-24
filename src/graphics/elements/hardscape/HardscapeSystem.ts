@@ -1,5 +1,6 @@
 import { Color, Group, Mesh, type BufferGeometry, type MeshStandardMaterial } from 'three'
 import { smoothstep } from '@/core/math'
+import { biomeOf } from '@/domain/biomes'
 import { isInside } from '@/domain/containers'
 import type { ContainerKind, DioramaDesign } from '@/domain/types'
 import type { EcoState } from '@/ecology/types'
@@ -47,6 +48,7 @@ export class HardscapeSystem {
   private readonly sink = new InstanceSink()
   private readonly solid: boolean
   private readonly ghost: GhostTint
+  private readonly mossy = { value: 1 }
   /** 1 = musgo lozano, 0 = reseco. Negativo hasta la primera lectura. */
   private vigor = -1
 
@@ -56,8 +58,8 @@ export class HardscapeSystem {
     this.resources = floraResources.retain()
     this.group.name = 'hardscape'
     this.solid = !preview
-    this.rock = hardMaterial('rock', this.resources.noise, ghost)
-    this.wood = hardMaterial('wood', this.resources.noise, ghost)
+    this.rock = hardMaterial('rock', this.resources.noise, this.mossy, ghost)
+    this.wood = hardMaterial('wood', this.resources.noise, this.mossy, ghost)
     this.mossMaterial = createMossMaterial(this.resources, ghost)
     this.moss = new SlotPool(this.resources.tuft, this.mossMaterial, { castShadow: false, name: 'hardscape-moss' })
     this.group.add(this.moss.mesh)
@@ -69,6 +71,7 @@ export class HardscapeSystem {
 
   setDesign(design: DioramaDesign): void {
     const ground = groundSampler(design)
+    this.mossy.value = biomeOf(design).mossy ? 1 : 0
     const alive = new Set<string>()
     for (const e of design.elements) {
       if (!isHard(e)) continue
@@ -100,7 +103,7 @@ export class HardscapeSystem {
     const local = e.variant === 'pebbles'
       ? container + [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => ground(e.x + ((i % 3) - 1) * PEBBLE_RADIUS * 0.6 * e.scale, e.z + (Math.floor(i / 3) - 1) * PEBBLE_RADIUS * 0.6 * e.scale).toFixed(4)).join()
       : ''
-    const signature = [e.category, e.variant, e.seed, e.scale, ...t.position.toArray(), ...t.quaternion.toArray(), local].join('|')
+    const signature = [this.mossy.value, e.category, e.variant, e.seed, e.scale, ...t.position.toArray(), ...t.quaternion.toArray(), local].join('|')
     let piece = this.pieces.get(e.id)
     if (piece?.signature === signature) return
     const keys = e.variant === 'pebbles' ? pebbleKeys(e.seed) : [hardKey(e)]
@@ -136,7 +139,7 @@ export class HardscapeSystem {
     mesh.updateMatrixWorld()
     piece.signature = signature
     this.sink.reset()
-    emitSurfaceMoss(e, t, this.sink)
+    if (this.mossy.value) emitSurfaceMoss(e, t, this.sink)
     this.moss.set(e.id, this.sink)
   }
 

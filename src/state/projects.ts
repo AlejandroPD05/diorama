@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { createDemoDesign, DEMO_PLANT_SIZE } from '@/domain/demo'
+import { BIOMES, type BiomeId } from '@/domain/biomes'
+import { createDemoDesign } from '@/domain/demo'
 import { YOUNG_PLANT_SIZE } from '@/domain/extent'
 import { createEmptyDesign } from '@/domain/starter'
 import type { ContainerKind, DioramaDesign } from '@/domain/types'
@@ -45,8 +46,8 @@ interface ProjectsState {
   entries: ProjectEntry[]
   /** Error al abrir, copiar o renombrar otro proyecto. */
   problem: string | null
-  createEmpty(container: ContainerKind, mode?: Mode): void
-  openDemo(): void
+  createEmpty(container: ContainerKind, mode?: Mode, biome?: BiomeId): void
+  openDemo(biome?: BiomeId): void
   open(id: string): boolean
   /** Vuelve al inicio tras guardar. Con `discard` sale aunque lo último no se haya podido guardar. */
   goHome(discard?: boolean): void
@@ -89,6 +90,14 @@ function build(name: string, origin: Origin, design: DioramaDesign, plantSize: n
     format: 'diorama', version: PROJECT_VERSION, id: crypto.randomUUID(), name, createdAt: now, updatedAt: now, revision: 0, origin, plantSize, mode, viewHour: DEFAULT_VIEW_HOUR,
     clock: { speed: 1, paused, queuedMinutes: 0 }, design, eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize }),
   }
+}
+
+/** La demostración de un bioma, ya en marcha y con su fauna. */
+function buildDemo(biome: BiomeId, entries: readonly ProjectEntry[] = []): Project {
+  const { name, plantSize, fauna } = BIOMES[biome].demo
+  const design = createDemoDesign(biome)
+  const project = build(freeName(name, entries), 'demo', design, plantSize, false)
+  return { ...project, eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize, fauna }) }
 }
 
 const UNREADABLE = {
@@ -137,11 +146,11 @@ export const useProjects = create<ProjectsState>()((set, get) => {
     entries: [],
     problem: null,
 
-    createEmpty: (container, mode) => {
+    createEmpty: (container, mode, biome) => {
       const seed = 1 + Math.floor(Math.random() * 1e9)
-      start(build(freeName('Mi terrario', projectStore.list()), 'new', createEmptyDesign(container, seed), YOUNG_PLANT_SIZE, true, mode))
+      start(build(freeName('Mi terrario', projectStore.list()), 'new', createEmptyDesign(container, seed, biome), YOUNG_PLANT_SIZE, true, mode))
     },
-    openDemo: () => start(build(freeName('Bosque tropical', projectStore.list()), 'demo', createDemoDesign(), DEMO_PLANT_SIZE, false)),
+    openDemo: (biome = 'tropical') => start(buildDemo(biome, projectStore.list())),
 
     open: (id) => {
       if (!settle()) {
@@ -308,7 +317,7 @@ export function showcase(): void {
     studio().load(project)
     useProjects.setState({ resumable: { id: project.id, name: project.name, day: Math.floor(project.eco.minutes / 1440) + 1, thumbnail: project.thumbnail } })
   } else {
-    studio().load(build('Bosque tropical', 'demo', createDemoDesign(), DEMO_PLANT_SIZE, false))
+    studio().load(buildDemo('tropical'))
     useProjects.setState({ resumable: null })
   }
   useProjects.setState({ hasProjects: !projectStore.isEmpty })

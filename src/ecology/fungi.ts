@@ -1,6 +1,8 @@
 import { clamp01, smoothstep } from '@/core/math'
 import { createRng } from '@/core/rng'
+import { FAUNA, FAUNA_IDS } from '@/domain/fauna'
 import { recordFungus } from './events'
+import { faunaShare } from './fauna'
 import { cellAt, type Grid, isBuried, saturation } from './grid'
 import {
   BODY_FADE, BODY_GROWTH, BODY_LIFE_DAYS, BODY_LIFE_VARIATION, DT_DAY, FRUITING_BIOMASS, FRUITING_FADE, FRUITING_RATE, FUNGI_DEATH,
@@ -28,7 +30,9 @@ export function updateFungi(state: EcoState, grid: Grid): void {
     const f = cells.fungi[c]
     const suitable = fungalSuitability(state, grid, c)
     const change = FUNGI_GROWTH * suitable * f * (1 - f) + FUNGI_SPORES * suitable - FUNGI_DEATH * (1 - suitable) * f
-    const next = clamp01(f + change * DT_DAY)
+    let grazed = 0
+    for (const id of FAUNA_IDS) grazed += FAUNA[id].grazing * faunaShare(state, grid, id, c) * f
+    const next = clamp01(f + (change - grazed) * DT_DAY)
     cells.fungi[c] = next
     if (next > FRUITING_BIOMASS) hazard += next
   }

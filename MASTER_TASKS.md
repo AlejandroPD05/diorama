@@ -126,9 +126,9 @@ Pedidas por el usuario: publicar, hacer todas las ampliaciones mencionadas en el
 | --- | --- | --- | --- | --- | --- |
 | E10-1 | Repositorio y publicación en GitHub Pages | P1 | E9 | VALIDADA | La web publicada carga, simula y proyecta sin errores |
 | E10-2 | Exportar e importar proyectos como archivo | P1 | E7 | VALIDADA | Ida y vuelta idéntica; un archivo dañado se explica; importar nunca sustituye a otro proyecto |
-| E10-3 | Fauna de suelo: colémbolos e isópodos | P1 | E4 | PENDIENTE | Poblaciones que dependen de humedad y alimento, aceleran la descomposición, frenan los hongos y se extinguen con causa registrada; se ven en la escena |
-| E10-4 | Especies de clima templado y desértico | P1 | E3 | PENDIENTE | Modelo 3D, parámetros, miniatura y pruebas de cada una; las suculentas guardan agua y sufren con el aire saturado |
-| E10-5 | Biomas: tropical, templado y desierto | P1 | E10-4 | PENDIENTE | Se eligen al crear, cada uno con su demostración, que se mantiene sana 30 días |
+| E10-3 | Fauna de suelo: colémbolos e isópodos | P1 | E4 | VALIDADA | Poblaciones que dependen de humedad y alimento, aceleran la descomposición, frenan los hongos y se extinguen con causa registrada; se ven en la escena |
+| E10-4 | Especies de clima templado y desértico | P1 | E3 | VALIDADA | Modelo 3D, parámetros, miniatura y pruebas de cada una; las suculentas guardan agua y sufren con el aire saturado |
+| E10-5 | Biomas: tropical, templado y desierto | P1 | E10-4 | VALIDADA | Se eligen al crear, cada uno con su demostración, que se mantiene sana 30 días |
 | E10-6 | Calibrar con mediciones reales | P1 | E4 | PENDIENTE | Con lecturas introducidas o importadas, el ajuste reduce el error, dice cuánto y se puede retirar |
 | E10-7 | Fotografía en alta resolución | P2 | E2 | PENDIENTE | Descarga un PNG de lo que se ve, sin interfaz |
 | E10-8 | Exportar el historial en CSV | P2 | E6-5 | PENDIENTE | Las cifras coinciden con las gráficas |

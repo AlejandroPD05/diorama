@@ -146,7 +146,7 @@ test('buscar y filtrar en la biblioteca', async ({ page }) => {
   await panel.getByRole('searchbox').fill('raices')
   await expect(panel.getByRole('button', { name: 'Raíces', exact: true })).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Helecho' })).toBeHidden()
-  await panel.getByRole('searchbox').fill('cactus')
+  await panel.getByRole('searchbox').fill('bonsái')
   await expect(panel.getByText('Nada coincide')).toBeVisible()
   await panel.getByRole('searchbox').fill('')
   await panel.getByRole('button', { name: 'Rocas' }).click()

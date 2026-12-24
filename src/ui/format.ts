@@ -7,6 +7,7 @@ const n2 = number(2)
 
 export const percent = (v: number) => `${n0.format(v * 100)}\u00a0%`
 export const celsius = (v: number) => `${n1.format(v)}\u00a0°C`
+export const count = (v: number) => n0.format(v)
 export const decimal = (v: number) => n2.format(v)
 export const hours = (v: number) => `${n1.format(v)}\u00a0h`
 export const centimetres = (v: number) => `${n1.format(v)}\u00a0cm`
@@ -30,6 +31,7 @@ export const STRESS_LABEL: Record<StressFactor, string> = {
   heat: 'pasa calor',
   nutrients: 'el sustrato está empobrecido',
   crowding: 'no tiene espacio',
+  'humid-air': 'el aire está demasiado húmedo',
 }
 
 export function healthLabel(health: number) {

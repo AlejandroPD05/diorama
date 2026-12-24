@@ -5,7 +5,7 @@ import { nearest, niceScale, seriesOf, timeTicks, windowOf } from '@/ui/history/
 
 const source = (count: number, minutes = (count - 1) * 60): Pick<EcoState, 'minutes' | 'history'> => {
   const values = Array.from({ length: count }, (_, i) => i % 24)
-  return { minutes, history: { temperature: values, humidity: values, soil: values, light: values, nutrients: values, health: values.map(() => null) } }
+  return { minutes, history: { temperature: values, humidity: values, soil: values, light: values, nutrients: values, health: values.map(() => null), springtails: values, isopods: values } }
 }
 const point = (low: number, high = low) => ({ minutes: 0, value: (low + high) / 2, low, high })
 
@@ -68,6 +68,7 @@ describe('sucesos en palabras', () => {
     death: { species: 'fern', ageDays: 12.2, size: 0.4, factor: 'heat' }, decomposition: { species: 'fern', stage: 'half', daysDead: 7, size: 0.2 },
     condensation: { glassTemperature: 18, dewPoint: 19, grams: 1 }, environment: { metric: 'soil', level: 'low', value: 0.28, threshold: 0.3 },
     adjustment: { metric: 'soil', value: 0.4 }, balance: { stage: 'lost', days: 9.5, cause: 'drought' },
+    fauna: { fauna: 'isopods', stage: 'extinct', count: 0, cause: 'dry-soil' },
   }
   it('cada tipo se describe sin huecos y pertenece a un único filtro', () => {
     for (const kind of Object.keys(data) as EcoEventKind[]) {

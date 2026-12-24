@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, LatheGeometry, PlaneGeometry, Vector2 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { smoothstep } from '@/core/math'
 import { CONTAINERS, interiorRadiusAt } from '@/domain/containers'
 import type { ContainerKind } from '@/domain/types'
 
@@ -125,18 +126,28 @@ const sphereProfile = (offset: number, from: number, neckTop: number): Vector2[]
   return pts
 }
 
-export interface VesselGeometry {
+/** Piezas que se mueven juntas: el cuerpo del recipiente o su tapa. */
+export interface VesselPart {
   /** Paredes exterior e interior: se pintan por detrás y por delante del contenido. */
-  shell: BufferGeometry
+  shell: BufferGeometry | null
   /** Vidrio macizo: labios, pomos, fondos y aristas pulidas. */
-  solid: BufferGeometry
+  solid: BufferGeometry | null
   /** Cara interior, para el vaho. */
-  mist: BufferGeometry
+  mist: BufferGeometry | null
   wood: BufferGeometry | null
   cork: BufferGeometry | null
+}
+
+export interface VesselGeometry {
+  body: VesselPart
+  lid: VesselPart
+  /** Corcho que mantiene entreabierta la campana. */
+  wedge: BufferGeometry | null
   /** Cota superior de la zona empañable. */
   top: number
 }
+
+const part = (p: Partial<VesselPart>): VesselPart => ({ shell: null, solid: null, mist: null, wood: null, cork: null, ...p })
 
 function dome(): VesselGeometry {
   const top = CONTAINERS.dome.height + GLASS
@@ -150,11 +161,14 @@ function dome(): VesselGeometry {
     [1.535, -0.045, 0.004], [1.432, -0.045, 0.004], [1.43, 0.0, 0.006], [0.001, 0.0],
   ], 3)
   return {
-    shell: merge([lathe(domeProfile(GLASS, -0.03)), lathe(domeProfile(0, -0.03), 1)]),
-    solid: merge([lathe(knob, 0, 64), lathe(ring(1.478, 0.004, 0.045, 0.036), 0)]),
-    mist: lathe(domeProfile(-0.004, 0.02), 1),
-    wood: lathe(wood, 0, 128),
-    cork: null,
+    body: part({ wood: lathe(wood, 0, 128) }),
+    // La campana entera hace de tapa.
+    lid: part({
+      shell: merge([lathe(domeProfile(GLASS, -0.03)), lathe(domeProfile(0, -0.03), 1)]),
+      solid: merge([lathe(knob, 0, 64), lathe(ring(1.478, 0.004, 0.045, 0.036), 0)]),
+      mist: lathe(domeProfile(-0.004, 0.02), 1),
+    }),
+    wedge: lathe(rounded([[0.001, 0], [0.085, 0, 0.01], [0.1, 1, 0.01], [0.001, 1]]), 0, 32),
     top: CONTAINERS.dome.height,
   }
 }
@@ -174,13 +188,13 @@ function sphere(): VesselGeometry {
   const gasket = rounded([[0.86, 2.9], [0.965, 2.9, 0.012], [0.995, 3.045], [1.075, 3.045, 0.01], [1.075, 3.085, 0.012], [0.86, 3.085, 0.01], [0.86, 2.9]])
   const knob = rounded([[0.001, 3.3], [0.13, 3.3, 0.01], [0.105, 3.36, 0.03], [0.165, 3.42, 0.03], [0.175, 3.485, 0.03], [0.13, 3.525, 0.03], [0.001, 3.53]])
   return {
-    shell: merge([
-      lathe(sphereProfile(GLASS, -0.02, lip)), lathe(sphereProfile(0, 0, lip), 1), lathe(lid(GLASS * 0.8)), lathe(lid(0), 1),
-    ]),
-    solid: merge([lathe(bottom), lathe(ring(1.034, lip, 0.05, 0.045)), lathe(ring(1.085, lip + 0.085, 0.032, 0.03))]),
-    mist: lathe(sphereProfile(-0.004, 0.02, lip - 0.1), 1),
-    wood: null,
-    cork: merge([lathe(gasket), lathe(knob, 0, 64)]),
+    body: part({
+      shell: merge([lathe(sphereProfile(GLASS, -0.02, lip)), lathe(sphereProfile(0, 0, lip), 1)]),
+      solid: merge([lathe(bottom), lathe(ring(1.034, lip, 0.05, 0.045))]),
+      mist: lathe(sphereProfile(-0.004, 0.02, lip - 0.1), 1),
+    }),
+    lid: part({ shell: merge([lathe(lid(GLASS * 0.8)), lathe(lid(0), 1)]), solid: lathe(ring(1.085, lip + 0.085, 0.032, 0.03)), cork: merge([lathe(gasket), lathe(knob, 0, 64)]) }),
+    wedge: null,
     top: CONTAINERS.sphere.height,
   }
 }
@@ -191,11 +205,13 @@ function cylinder(): VesselGeometry {
   const bottom = rounded([[0.001, -0.12], [R - 0.06, -0.12, 0.04], [R + 0.025, -0.075, 0.06], [R + GLASS, 0.012, 0.02], [0.001, 0.0]])
   const cork = rounded([[0.001, 3.1], [R - 0.05, 3.1, 0.03], [R - 0.012, 3.3], [R + 0.02, 3.54, 0.045], [R - 0.03, 3.585, 0.03], [0.001, 3.59]])
   return {
-    shell: merge([lathe(wallProfile('cylinder', -0.02, lip, GLASS, 12)), lathe(wallProfile('cylinder', 0, lip, 0, 12), 1)]),
-    solid: merge([lathe(bottom), lathe(ring(R + 0.03, lip, 0.056, 0.05))]),
-    mist: lathe(wallProfile('cylinder', 0.02, 3.09, -0.004, 24), 1),
-    wood: null,
-    cork: lathe(cork, 0, 128),
+    body: part({
+      shell: merge([lathe(wallProfile('cylinder', -0.02, lip, GLASS, 12)), lathe(wallProfile('cylinder', 0, lip, 0, 12), 1)]),
+      solid: merge([lathe(bottom), lathe(ring(R + 0.03, lip, 0.056, 0.05))]),
+      mist: lathe(wallProfile('cylinder', 0.02, 3.09, -0.004, 24), 1),
+    }),
+    lid: part({ cork: lathe(cork, 0, 128) }),
+    wedge: null,
     top: 3.1,
   }
 }
@@ -280,17 +296,14 @@ function box(): VesselGeometry {
   const lidY = h + 0.034
   const lidX = hx + GLASS + 0.025
   const lidZ = hz + GLASS + 0.025
-  solids.push(onlyEdges(bar(2 * lidX, 0.05, 2 * lidZ, 0, lidY, 0, 0.012)))
   const lid = [slab(lidX - 0.012, lidZ - 0.012, lidY + 0.025, 0), slab(lidX - 0.012, lidZ - 0.012, lidY - 0.025, 1)]
   const pull = rounded([
     [0.001, lidY + 0.024], [0.1, lidY + 0.024, 0.01], [0.075, lidY + 0.07, 0.03], [0.12, lidY + 0.12, 0.03], [0.125, lidY + 0.155, 0.02], [0.09, lidY + 0.178, 0.02], [0.001, lidY + 0.18],
   ])
   return {
-    shell: merge([...walls(GLASS, 0, 0, h - 0.02), ...walls(0, 1, 0, h - 0.02), ...lid]),
-    solid: merge(solids),
-    mist: merge(walls(-0.004, 1, 0.01, h - 0.02)),
-    wood: null,
-    cork: lathe(pull, 0, 64),
+    body: part({ shell: merge([...walls(GLASS, 0, 0, h - 0.02), ...walls(0, 1, 0, h - 0.02)]), solid: merge(solids), mist: merge(walls(-0.004, 1, 0.01, h - 0.02)) }),
+    lid: part({ shell: merge(lid), solid: onlyEdges(bar(2 * lidX, 0.05, 2 * lidZ, 0, lidY, 0, 0.012)), cork: lathe(pull, 0, 64) }),
+    wedge: null,
     top: h,
   }
 }
@@ -298,6 +311,33 @@ function box(): VesselGeometry {
 const BUILDERS: Record<ContainerKind, () => VesselGeometry> = { dome, sphere, cylinder, box }
 
 export const buildVessel = (kind: ContainerKind): VesselGeometry => BUILDERS[kind]()
+
+export interface LidPose {
+  position: readonly [number, number, number]
+  /** Giro en torno al eje Z. */
+  tilt: number
+  /** Hueco que abre la campana por delante, que ocupa el corcho. */
+  gap: number
+}
+
+/** Radio del borde de la campana, donde apoya. */
+export const DOME_RIM = 1.478
+
+/**
+ * Dónde queda la tapa con una apertura de 0 a 1. La luna del rectangular se corre sobre las paredes; los tapones
+ * salen del cuello y se apartan apoyados en el borde; la campana se inclina sobre un corcho.
+ */
+export function lidPose(kind: ContainerKind, opening: number): LidPose {
+  if (kind === 'box') return { position: [-1.75 * opening, 0, 0], tilt: 0, gap: 0 }
+  if (kind === 'dome') {
+    const tilt = 0.17 * Math.pow(opening, 0.75)
+    // Giro alrededor del borde izquierdo, no del centro.
+    return { position: [DOME_RIM * (Math.cos(tilt) - 1), DOME_RIM * Math.sin(tilt), 0], tilt, gap: 2 * DOME_RIM * Math.sin(tilt) }
+  }
+  const out = smoothstep(0, 0.3, opening)
+  const reach = kind === 'sphere' ? 0.85 : 0.95
+  return { position: [-reach * smoothstep(0.12, 1, opening), (kind === 'sphere' ? 0.15 : 0.26) * out, 0], tilt: Math.sin(Math.PI * out) * 0.05, gap: 0 }
+}
 
 /** Planta exterior de apoyo (halfX, halfZ, 1 si es circular), para la oclusión de contacto en la mesa. */
 export function vesselFootprint(kind: ContainerKind): readonly [number, number, number] {

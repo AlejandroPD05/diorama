@@ -1,6 +1,6 @@
 # DIORAMA STUDIO
 
-Simulador 3D de ecosistemas en miniatura: un bosque tropical bajo cristal que crece, se seca, se empaña y se descompone según un modelo ecológico propio.
+Simulador 3D de ecosistemas en miniatura: un bosque o un desierto bajo cristal que crece, se seca, se empaña y se descompone según un modelo ecológico propio.
 
 **[Abrir DIORAMA](https://alejandropd05.github.io/diorama/)**
 

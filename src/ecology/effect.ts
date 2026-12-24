@@ -3,7 +3,7 @@ import { gridFor } from './grid'
 import type { EcoState, FungusBody, PlantState } from './types'
 import { totalWater } from './water'
 
-const FIELDS = ['soilWater', 'nutrients', 'organic', 'fungi', 'temperature'] as const
+const FIELDS = ['soilWater', 'nutrients', 'organic', 'fungi', 'temperature', 'springtails', 'isopods'] as const
 type Field = (typeof FIELDS)[number]
 
 /**

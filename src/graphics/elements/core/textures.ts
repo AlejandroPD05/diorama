@@ -50,7 +50,7 @@ export function createNoise3(): Data3DTexture {
 }
 
 /** Distancia al borde de la celda de Voronoi más próxima y tono de la celda. */
-function voronoi(x: number, y: number, seed: number): { edge: number; tone: number } {
+export function voronoi(x: number, y: number, seed: number): { edge: number; tone: number } {
   const xi = Math.floor(x), yi = Math.floor(y)
   let f1 = 9, f2 = 9, tone = 0
   for (let j = -1; j <= 1; j++) {
@@ -79,7 +79,7 @@ interface LeafSample {
   height: number
 }
 
-function bakeLeaf(size: number, sample: (u: number, v: number) => LeafSample, relief: number): LeafMaps {
+export function bakeLeaf(size: number, sample: (u: number, v: number) => LeafSample, relief: number): LeafMaps {
   const mask = new Uint8Array(size * size * 4)
   const heights = new Float32Array(size * size)
   for (let j = 0; j < size; j++) {
@@ -120,7 +120,7 @@ function bakeLeaf(size: number, sample: (u: number, v: number) => LeafSample, re
   return { mask: make(mask), normal: make(normal) }
 }
 
-const line = (distance: number, halfWidth: number, soft: number) => 1 - smoothstep(halfWidth, halfWidth + soft, distance)
+export const line = (distance: number, halfWidth: number, soft: number) => 1 - smoothstep(halfWidth, halfWidth + soft, distance)
 
 /**
  * Nerviación pinnada en coordenadas de limbo. Los secundarios salen del nervio medio y se curvan hacia el ápice.

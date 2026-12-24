@@ -89,6 +89,22 @@ describe('formato de proyecto', () => {
     expect(project.eco.balance).toEqual({ hours: 0, best: 0 })
   })
 
+  it('un proyecto de la versión 3 conserva su ecosistema y empieza sin fauna', () => {
+    const current = sample(12)
+    const old = JSON.parse(serializeProject(current)) as any
+    old.version = old.eco.version = 3
+    for (const id of ['springtails', 'isopods']) {
+      delete old.eco.cells[id]
+      delete old.eco.history[id]
+    }
+    const { project, ecoReset } = load(JSON.stringify(old))
+    expect(ecoReset).toBe(false)
+    // Al abrir se vuelve a diagnosticar, y con ello se refrescan la luz y la sombra: el resto no cambia.
+    const { cells, history, plants, events, minutes, glassWater } = project.eco
+    expect({ history, plants, events, minutes, glassWater }).toEqual({ history: current.eco.history, plants: current.eco.plants, events: current.eco.events, minutes: current.eco.minutes, glassWater: current.eco.glassWater })
+    for (const id of ['soilWater', 'nutrients', 'organic', 'fungi', 'springtails', 'isopods'] as const) expect(cells[id]).toEqual(current.eco.cells[id])
+  })
+
   it.each([
     ['una magnitud más corta que otra', (e: any) => e.history.light.pop()],
     ['un hueco en una medición', (e: any) => { e.history.soil[2] = null }],

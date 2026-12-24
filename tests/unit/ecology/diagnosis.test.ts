@@ -152,7 +152,7 @@ describe('diagnósticos', () => {
     const plants = Object.values(s.plants)
     const data = { value: 0.2, need: 0.4, count: 1, cause: 'plants', shader: plants[0]!.id, perDay: 0.03, days: 3, species: 'moss', excess: 0.2, capacity: 0.5, share: 0.2, bodies: 1, soil: 0.6, organic: 1 }
     for (const kind of [...STRESS_FACTORS, ...SYSTEM_DIAGNOSES]) {
-      const text = describeDiagnosis({ kind, severity: 'notice', since: 0, seen: 0, plants: [plants[1]!.id], data }, plants)
+      const text = describeDiagnosis({ kind, severity: 'notice', since: 0, seen: 0, plants: [plants[1]!.id], data: kind === 'fauna-declining' ? { ...data, fauna: 'isopods', cause: 'dry-soil' } : data }, plants)
       for (const part of Object.values(text)) expect(part, kind).not.toMatch(/undefined|NaN|null|^$/)
     }
   })

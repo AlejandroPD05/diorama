@@ -5,7 +5,7 @@ import { Dialog } from '../Dialog'
 import { moment } from '../format'
 import { Chart } from './Chart'
 import { describeEvent, EVENT_FILTERS, type EventFilter, matches } from './events'
-import { METRICS } from './metrics'
+import { metricsFor } from './metrics'
 import { nearest, type RangeId, RANGES, seriesOf, type Window, windowOf } from './series'
 
 const chip = (active: boolean) => `tabular h-10 rounded-md px-3 font-medium ${active ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`
@@ -14,7 +14,8 @@ const pointLabel = (w: Window, minutes: number) => (w.daily ? `hasta el ${moment
 
 function DataTable({ state, window: w }: { state: EcoState; window: Window }) {
   const [open, setOpen] = useState(false)
-  const columns = open ? METRICS.map((m) => ({ metric: m, points: seriesOf(state, m.key, w) })) : []
+  const metrics = metricsFor(state.history)
+  const columns = open ? metrics.map((m) => ({ metric: m, points: seriesOf(state, m.key, w) })) : []
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-4">
       <summary className="w-fit cursor-pointer py-2 font-medium">Ver las mediciones en una tabla</summary>
@@ -24,7 +25,7 @@ function DataTable({ state, window: w }: { state: EcoState; window: Window }) {
             <thead className="sticky top-0 bg-paper">
               <tr>
                 <th scope="col" className="px-3 py-2 text-left font-bold">{w.daily ? 'Media de 24 horas' : 'Momento'}</th>
-                {METRICS.map((m) => <th key={m.key} scope="col" className="px-3 py-2 font-bold">{m.label}</th>)}
+                {metrics.map((m) => <th key={m.key} scope="col" className="px-3 py-2 font-bold">{m.label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -82,7 +83,7 @@ export function HistoryDialog({ onClose }: { onClose: () => void }) {
         {ready ? (
           <>
             <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-              {METRICS.map((m) => (
+              {metricsFor(state.history).map((m) => (
                 <Chart key={m.key} metric={m} state={state} window={w} focus={focus} onFocus={setFocus}
                   marks={m.key === 'soil' ? marks : undefined} />
               ))}

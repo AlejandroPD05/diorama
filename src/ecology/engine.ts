@@ -1,11 +1,14 @@
+import { biomeOf } from '@/domain/biomes'
+import { FAUNA_IDS, type FaunaId } from '@/domain/fauna'
 import type { DioramaDesign } from '@/domain/types'
 import { hash32 } from '@/core/rng'
 import { fbm2 } from '@/core/math'
 import { adjust } from './adjust'
 import { updateBalance } from './balance'
 import { exchangeVapor, initializeTemperatures, saturationPressure, updateHumidity, updateTemperatures, vaporCapacity } from './climate'
-import { meanSaturation, recordCondensation, recordEnvironment, recordFertilizer, recordWatering } from './events'
+import { meanSaturation, recordCondensation, recordEnvironment, recordFauna, recordFertilizer, recordWatering } from './events'
 import { updateDiagnoses } from './diagnosis'
+import { faunaCount, introduceFauna, noteFauna, updateFauna } from './fauna'
 import { updateFungi } from './fungi'
 import { type Grid, gridFor, isBuried, maxWater, relativeFertility } from './grid'
 import { createHistory, isSampleTime, recordHistory } from './history'
@@ -13,7 +16,7 @@ import { settleLight, updateLight, updateLightAverages } from './light'
 import { decompose } from './nutrients'
 import {
   ADDED_SUBSTRATE_SATURATION, FERTILE_DENSITY, INITIAL_DRAINAGE_FILL, INITIAL_FILM, INITIAL_FUNGI, INITIAL_HUMIDITY, INITIAL_MOISTURE_VARIATION,
-  INITIAL_PLANT_SIZE, INITIAL_SATURATION, INITIAL_START_MINUTES,
+  INITIAL_PLANT_SIZE, INITIAL_START_MINUTES,
 } from './params'
 import { createPlant, refreshStress, updatePlants } from './plants'
 import { type EcoAction, type EcologyEngine, type EcoState, type EcoSummary, GRID_SIZE, STEP_MINUTES } from './types'
@@ -25,17 +28,17 @@ const zeros = () => new Array<number>(GRID_SIZE * GRID_SIZE).fill(0)
 
 export function createEcoState(
   design: DioramaDesign,
-  options: { startMinutes?: number; plantSize?: number | Record<string, number> } = {},
+  options: { startMinutes?: number; plantSize?: number | Record<string, number>; fauna?: Partial<Record<FaunaId, number>> } = {},
 ): EcoState {
   const grid = gridFor(design)
   const { environment: env } = design
   const state: EcoState = {
-    version: 3,
+    version: 4,
     minutes: options.startMinutes ?? INITIAL_START_MINUTES,
     rng: hash32(design.seed, 0xec0),
     cells: {
       active: Array.from(grid.isActive), soilWater: zeros(), soilCapacity: Array.from(grid.capacity), nutrients: Array.from(grid.initialNutrients),
-      organic: Array.from(grid.initialOrganic), fungi: zeros(), temperature: zeros(), light: zeros(), humidity: zeros(), cover: zeros(),
+      organic: Array.from(grid.initialOrganic), fungi: zeros(), temperature: zeros(), light: zeros(), humidity: zeros(), cover: zeros(), springtails: zeros(), isopods: zeros(),
     },
     air: { temperature: env.roomTemperature, vapor: 0, humidity: INITIAL_HUMIDITY },
     glassTemperature: env.roomTemperature,
@@ -53,9 +56,10 @@ export function createEcoState(
     diagnoses: [],
     balance: { hours: 0, best: 0 },
   }
+  const { saturation: wetness } = biomeOf(design)
   for (const c of grid.active) {
     const patch = 1 + INITIAL_MOISTURE_VARIATION * fbm2(grid.x[c] * 1.7, grid.z[c] * 1.7, design.seed + 907, 2)
-    state.cells.soilWater[c] = grid.capacity[c] * INITIAL_SATURATION * patch
+    state.cells.soilWater[c] = grid.capacity[c] * wetness * patch
     if (grid.capacity[c] > 0) state.cells.fungi[c] = INITIAL_FUNGI
   }
   for (const pond of grid.ponds) state.ponds[pond.id] = pond.capacity
@@ -65,6 +69,8 @@ export function createEcoState(
   state.ledger.input = totalWater(state)
   const { plantSize } = options
   addMissingPlants(state, grid, design, (id) => (typeof plantSize === 'number' ? plantSize : plantSize?.[id]) ?? INITIAL_PLANT_SIZE)
+  updateHumidity(state, grid, env)
+  for (const id of FAUNA_IDS) introduceFauna(state, grid, id, options.fauna?.[id] ?? 0)
   refresh(state, grid, design)
   if (isSampleTime(state.minutes)) recordHistory(state, summarize(state, design))
   return state
@@ -108,11 +114,13 @@ export function stepEcosystem(state: EcoState, design: DioramaDesign): void {
   updatePlants(state, grid)
   decompose(state, grid)
   updateFungi(state, grid)
+  updateFauna(state, grid)
 
   recordCondensation(state, grid, condensation)
   recordEnvironment(state, grid, STEP_MINUTES)
   if (isSampleTime(state.minutes)) {
     recordHistory(state, summarize(state, design))
+    noteFauna(state)
     updateDiagnoses(state, grid, env)
     // Con la humedad sostenida desde fuera el equilibrio no es del ecosistema.
     if (env.heldHumidity === null) updateBalance(state)
@@ -130,6 +138,9 @@ export function applyEcoAction(state: EcoState, design: DioramaDesign, action: E
   if (action.type === 'water') {
     const liters = irrigate(state, grid, action)
     if (liters > 0) recordWatering(state, grid, liters)
+  } else if (action.type === 'introduce') {
+    const count = introduceFauna(state, grid, action.fauna, action.count)
+    if (count > 0) recordFauna(state, action.fauna, 'introduced', count)
   } else if (action.type !== 'fertilize') adjust(state, design, action)
   else if (Number.isFinite(action.units) && action.units > 0) {
     const share = action.units / grid.active.length
@@ -159,7 +170,7 @@ const meanFertility = (state: EcoState, grid: Grid): number => {
 
 export function syncEcoState(state: EcoState, design: DioramaDesign): void {
   const grid = gridFor(design)
-  syncSubstrate(state, grid)
+  syncSubstrate(state, grid, Math.min(ADDED_SUBSTRATE_SATURATION, biomeOf(design).saturation))
   syncAir(state, grid)
 
   for (const id of Object.keys(state.ponds)) {
@@ -195,9 +206,10 @@ export function syncEcoState(state: EcoState, design: DioramaDesign): void {
  * Sustrato añadido: llega húmedo y con su fertilidad (entra en el balance). Sustrato retirado: se lleva
  * su parte de agua y nutrientes. Lo que contenían las celdas que quedan fuera del recipiente se reparte.
  */
-function syncSubstrate(state: EcoState, grid: Grid): void {
+function syncSubstrate(state: EcoState, grid: Grid, added: number): void {
   const { cells } = state
   let water = 0, nutrients = 0, organic = 0
+  const fauna: Record<FaunaId, number> = { springtails: 0, isopods: 0 }
   for (let c = 0; c < grid.isActive.length; c++) {
     const next = grid.capacity[c]
     const previous = cells.soilCapacity[c]
@@ -205,16 +217,17 @@ function syncSubstrate(state: EcoState, grid: Grid): void {
       water += cells.soilWater[c]
       nutrients += cells.nutrients[c]
       organic += cells.organic[c]
-      for (const field of [cells.soilWater, cells.nutrients, cells.organic, cells.fungi, cells.temperature, cells.light, cells.humidity, cells.cover]) field[c] = 0
+      for (const id of FAUNA_IDS) fauna[id] += cells[id][c]
+      for (const field of [cells.soilWater, cells.nutrients, cells.organic, cells.fungi, cells.temperature, cells.light, cells.humidity, cells.cover, cells.springtails, cells.isopods]) field[c] = 0
     } else {
       if (!cells.active[c]) cells.temperature[c] = state.air.temperature
       if (next > previous) {
-        const added = (next - previous) / next
-        const moisture = (next - previous) * ADDED_SUBSTRATE_SATURATION
+        const share = (next - previous) / next
+        const moisture = (next - previous) * added
         cells.soilWater[c] += moisture
         state.ledger.input += moisture
-        cells.nutrients[c] += grid.initialNutrients[c] * added
-        cells.organic[c] += grid.initialOrganic[c] * added
+        cells.nutrients[c] += grid.initialNutrients[c] * share
+        cells.organic[c] += grid.initialOrganic[c] * share
         if (previous === 0) cells.fungi[c] = INITIAL_FUNGI
       } else if (next < previous) {
         const kept = next / previous
@@ -231,6 +244,7 @@ function syncSubstrate(state: EcoState, grid: Grid): void {
     cells.soilWater[c] += water / grid.active.length
     cells.nutrients[c] += nutrients / grid.active.length
     cells.organic[c] += organic / grid.active.length
+    for (const id of FAUNA_IDS) cells[id][c] += fauna[id] / grid.active.length
     const overflow = cells.soilWater[c] - maxWater(grid.capacity[c])
     if (overflow > 0) {
       cells.soilWater[c] -= overflow
@@ -277,6 +291,7 @@ export function summarize(state: EcoState, design: DioramaDesign): EcoSummary {
     plantCount: plants.length,
     aliveCount: alive,
     condensation: state.condensation,
+    fauna: { springtails: faunaCount(state, 'springtails'), isopods: faunaCount(state, 'isopods') },
     totalWater: totalWater(state),
   }
 }

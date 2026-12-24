@@ -5,6 +5,13 @@
 ### Añadido
 - Web publicada en GitHub Pages, que se actualiza sola con cada subida que supera las pruebas.
 - Descargar un proyecto como archivo e importarlo en otro navegador. Importar siempre añade: nunca sustituye a otro proyecto.
+- Fauna del suelo: colémbolos y cochinillas que se sueltan, crecen, se reparten, comen hongos y hojarasca y se extinguen con causa. Se ven en la escena, en las gráficas y en los diagnósticos.
+- Ocho especies: hiedra, acederilla, lengua de ciervo y cárice; cactus de bola, cactus columnar, echeveria y haworthia. Las suculentas guardan agua, transpiran de noche y se pudren con el aire saturado.
+- Tres biomas al crear un ecosistema (tropical, templado y árido), cada uno con su demostración y sus especies por delante en la biblioteca.
+- La tapa se abre en la escena según la ventilación.
+
+### Cambiado
+- Los proyectos pasan al formato 4. Los anteriores se convierten al abrirlos y conservan su ecosistema.
 
 ## 1.0.0 — Bloque 6 (2026-12-24)
 

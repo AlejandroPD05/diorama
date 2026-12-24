@@ -1,8 +1,9 @@
+import { FAUNA, FAUNA_IDS } from '@/domain/fauna'
 import { SPECIES } from '@/domain/species'
 import { fertilizerUnits } from '@/ecology'
 import { useEditor } from '@/state/editor'
 import { useStudio } from '@/state/studio'
-import { celsius, decimal, healthLabel, milliliters, percent, STRESS_LABEL } from './format'
+import { celsius, count, decimal, healthLabel, milliliters, percent, STRESS_LABEL } from './format'
 import { Diagnoses, General } from './General'
 import { Icon } from './Icon'
 import { Inspector } from './Inspector'
@@ -94,6 +95,36 @@ function Vegetation({ sizesOnly }: { sizesOnly?: boolean }) {
   )
 }
 
+/** Fauna del suelo: cuántos hay de cada grupo y un botón para soltar una tanda. */
+function SoilFauna() {
+  const act = useStudio((s) => s.act)
+  const fauna = useStudio((s) => s.snapshot.summary.fauna)
+  const ground = useStudio((s) => s.design.substrate.length > 0)
+  return (
+    <ul className="grid gap-3">
+      {FAUNA_IDS.map((id) => {
+        const { name, scientific, description, dose } = FAUNA[id]
+        const alive = Math.round(fauna[id])
+        return (
+          <li key={id} data-fauna={id}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span><span className="font-bold">{name}</span> <span className="font-serif text-muted italic">{scientific}</span></span>
+              <span className="tabular text-muted">{alive > 0 ? `Unos ${count(alive)}` : 'Ninguno'}</span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-4">
+              <p className="text-[15px] text-muted">{description}</p>
+              <button type="button" disabled={!ground} aria-label={`Soltar ${dose} ${name.toLowerCase()}`} onClick={() => act({ type: 'introduce', fauna: id, count: dose })}
+                className="h-10 shrink-0 rounded-md border border-line px-4 font-bold hover:border-muted active:translate-y-px disabled:opacity-45 disabled:hover:border-line">
+                Soltar {dose}
+              </button>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 export function EcosystemPanel({ onOpenProjection }: { onOpenProjection: () => void }) {
   const mode = useStudio((s) => s.mode)
   const setMode = useStudio((s) => s.setMode)
@@ -121,6 +152,7 @@ export function EcosystemPanel({ onOpenProjection }: { onOpenProjection: () => v
           <Section title="Diagnósticos"><Diagnoses /></Section>
           <Section title="Mediciones"><Readings /></Section>
           {mode === 'ecosystem' && <Section title="Cuidados"><div className="grid gap-4"><Watering /><Fertilizing /><Environment /></div></Section>}
+          <Section title="Fauna del suelo"><SoilFauna /></Section>
           <Section title="Vegetación"><Vegetation /></Section>
         </>
       )}

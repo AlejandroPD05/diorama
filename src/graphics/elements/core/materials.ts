@@ -27,12 +27,12 @@ const GHOST_COLORS = { valid: new Color('#b9d3a6'), invalid: new Color('#c4684e'
 
 type Kind = 'FLORA_LEAF' | 'FLORA_STEM' | 'FLORA_FUNGUS'
 
-const replaceAll = (source: string, pairs: [string, string][]) => pairs.reduce((s, [from, to]) => {
+export const replaceAll = (source: string, pairs: [string, string][]) => pairs.reduce((s, [from, to]) => {
   if (!s.includes(from)) throw new Error(`Falta el bloque de shader ${from}`)
   return s.replace(from, to)
 }, source)
 
-function patchVertex(shader: WebGLProgramParametersWithUniforms, kind: Kind): void {
+export function patchVertex(shader: WebGLProgramParametersWithUniforms, kind: Kind): void {
   shader.vertexShader = `#define ${kind}\n` + replaceAll(shader.vertexShader, [
     ['#include <common>', `#include <common>\n${FLORA_VERTEX_PARS}`],
     ['#include <beginnormal_vertex>', FLORA_BEGIN_NORMAL],
@@ -42,7 +42,7 @@ function patchVertex(shader: WebGLProgramParametersWithUniforms, kind: Kind): vo
   ])
 }
 
-const GHOST_FRAGMENT = 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uGhost, uGhostAmount);\n#include <tonemapping_fragment>'
+export const GHOST_FRAGMENT = 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uGhost, uGhostAmount);\n#include <tonemapping_fragment>'
 
 export function applyGhost(material: Material, ghost: GhostTint): void {
   if (!ghost) return

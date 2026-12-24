@@ -67,6 +67,8 @@ export function violations(s: EcoState): string[] {
     check(`light[${c}]`, cells.light[c], 0, 1.5)
     check(`humidity[${c}]`, cells.humidity[c], 0, 1)
     check(`cover[${c}]`, cells.cover[c], 0, 1e3)
+    check(`springtails[${c}]`, cells.springtails[c], 0, 1e3)
+    check(`isopods[${c}]`, cells.isopods[c], 0, 1e3)
   }
   check('vapor', s.air.vapor, 0, 1)
   check('airHumidity', s.air.humidity, 0, 1)

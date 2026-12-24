@@ -10,7 +10,8 @@ describe('robustez', () => {
       advanceEcosystem(s, d, 10 * DAY)
       expect(violations(s)).toEqual([])
       expect(summarize(s, d)).toMatchObject({ plantHealth: null, plantCount: 0, aliveCount: 0 })
-      expect(Object.values(summarize(s, d)).every((v) => v === null || Number.isFinite(v))).toBe(true)
+      const { fauna, ...rest } = summarize(s, d)
+      expect([...Object.values(rest), ...Object.values(fauna)].every((v) => v === null || Number.isFinite(v))).toBe(true)
     }
   })
 

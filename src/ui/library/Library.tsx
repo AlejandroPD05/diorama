@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { biomeOf } from '@/domain/biomes'
 import { CATALOG, matches, SUBSTRATES, TRAIT_NAME, traitsOf, type CatalogItem, type PlantTrait } from '@/domain/catalog'
 import { CONTAINERS } from '@/domain/containers'
 import { SPECIES } from '@/domain/species'
@@ -10,7 +11,6 @@ import { ContainerShape } from '../ContainerShape'
 import { thumbnail } from '../thumbnails'
 import { CATEGORIES, useLibrary, type CategoryId } from './store'
 import { Substrates } from './Substrates'
-
 
 const KINDS = Object.keys(CONTAINERS) as ContainerKind[]
 const TRAITS = Object.keys(TRAIT_NAME) as PlantTrait[]
@@ -37,6 +37,19 @@ function Containers({ kinds }: { kinds: ContainerKind[] }) {
       ))}
     </div>
   )
+}
+
+/** Primero las especies que viven a gusto en el bioma del terrario. */
+function Species({ items }: { items: readonly CatalogItem[] }) {
+  const biome = useStudio((s) => biomeOf(s.design))
+  const suited = (i: CatalogItem) => isSpecies(i.id) && biome.species.includes(i.id)
+  const groups = [{ title: `Para un terrario ${biome.name.toLowerCase()}`, items: items.filter(suited) }, { title: 'De otros climas', items: items.filter((i) => !suited(i)) }]
+  return groups.map((g) => g.items.length > 0 && (
+    <div key={g.title} className="mb-4 last:mb-0">
+      <p className="mb-2 text-[15px] text-muted">{g.title}</p>
+      <Cards items={g.items} />
+    </div>
+  ))
 }
 
 function Cards({ items }: { items: readonly CatalogItem[] }) {
@@ -101,7 +114,7 @@ export function Library() {
         if (id === 'container') return found.containers.length > 0 && <Section key={id} title={name}><Containers kinds={found.containers} /></Section>
         if (id === 'substrate') return found.substrate && <Section key={id} title={name}><Substrates /></Section>
         const items = found.items.filter((i) => i.category === id)
-        return items.length > 0 && <Section key={id} title={name}><Cards items={items} /></Section>
+        return items.length > 0 && <Section key={id} title={name}>{id === 'plant' ? <Species items={items} /> : <Cards items={items} />}</Section>
       })}
       {empty && <p className="px-5 py-6 text-muted">Nada coincide con esa búsqueda.</p>}
     </Panel>

@@ -46,7 +46,6 @@ export const INITIAL_MOISTURE_VARIATION = 0.08
 
 // ---------------------------------------------------------------------------- Estado inicial
 
-export const INITIAL_SATURATION = 0.62
 export const INITIAL_HUMIDITY = 0.78
 /** Fracción del volumen de drenaje ocupada al empezar. */
 export const INITIAL_DRAINAGE_FILL = 0.15
@@ -234,15 +233,18 @@ export const REMAINS_SIZE = 0.05
 export const MIN_PLANT_SIZE = 0.02
 /** El aire casi saturado frena algo la transpiración útil; nunca más que esto. */
 export const HUMID_AIR_PENALTY = 0.15
+/** El aire saturado pudre despacio a las suculentas: aun en el peor caso aguantan cerca de un mes. */
+export const HUMID_AIR_HARM = 0.85
 /** Tensión a partir de la cual se declara un factor limitante. */
 export const LIMITING_THRESHOLD = 0.1
 
 /** Solape con vecinos que cualquier planta tolera sin efecto. */
 export const FREE_CROWDING = 0.25
 
-/** Hojas emitidas al alcanzar el tamaño máximo. El musgo no tiene hojas contables. */
+/** Hojas emitidas al alcanzar el tamaño máximo. El musgo y los cactus no tienen hojas contables. */
 export const LEAVES_AT_FULL_SIZE: Record<PlantSpeciesId, number> = {
-  moss: 0, fern: 26, fittonia: 30, creeper: 48, broadleaf: 22, climber: 18,
+  moss: 0, fern: 26, fittonia: 30, creeper: 48, broadleaf: 22, climber: 18, ivy: 40, oxalis: 28, hartstongue: 16, sedge: 44,
+  cactus: 0, cereus: 0, echeveria: 42, haworthia: 30,
 }
 /** Salud mínima para emitir hoja nueva. */
 export const LEAF_MIN_HEALTH = 0.5
@@ -272,6 +274,13 @@ export const BODY_FADE = 0.2
 /** Vida de una seta antes de marchitarse aunque siga habiendo alimento (días): base + variación. */
 export const BODY_LIFE_DAYS = 9
 export const BODY_LIFE_VARIATION = 8
+
+// ---------------------------------------------------------------------------- Fauna del suelo (lo de cada grupo, en domain/fauna.ts)
+
+/** Biomasa de hongos que apenas alimenta y la que sacia a quien los come. */
+export const FAUNA_FUNGI: readonly [number, number] = [0.02, 0.3]
+/** Atractivo mínimo de una zona hostil: siempre queda algún animal de paso. */
+export const FAUNA_HIDEOUT = 0.08
 
 // ---------------------------------------------------------------------------- Sucesos
 
@@ -311,6 +320,8 @@ export const DRYING = { window: 24, enter: 0.02, leave: 0.01, days: 7, daysLeave
 export const IMPOVERISHING = { window: 168, minimum: 72, perDay: 0.002, scarce: 0.25, days: 45, daysLeave: 55 } as const
 /** Agua libre por encima del drenaje que se considera exceso (L). */
 export const FLOOD_MARGIN = 0.02
+/** Pérdida diaria de población con la que la fauna entra en un diagnóstico y con la que sale. */
+export const FAUNA_DECLINE = { enter: 0.03, leave: 0.01 } as const
 /** Fracción del suelo con hongos capaces de fructificar. */
 export const FUNGI_SHARE = { enter: 0.1, leave: 0.05 } as const
 
