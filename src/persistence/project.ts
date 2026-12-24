@@ -90,6 +90,9 @@ export function migrate(raw: Json, target: number = PROJECT_VERSION, migrations 
 
 export const serializeProject = (project: Project): string => JSON.stringify(project)
 
+/** Diseño llegado en un enlace: las mismas comprobaciones que el de un archivo. */
+export const readSharedDesign = (value: unknown): DioramaDesign => readDesign(value)
+
 export function parseProject(source: string): ParseResult {
   try {
     const raw = record(JSON.parse(source), 'proyecto')

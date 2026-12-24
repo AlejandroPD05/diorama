@@ -24,8 +24,9 @@ function describe(p: Project) {
 type Pending = { kind: 'remove' | 'restart'; id: string }
 
 function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: ProjectEntry; current: boolean; pending: Pending['kind'] | null; onAsk: (p: Pending | null) => void; onRefocus: (action: string) => void; onClose: () => void }) {
-  const { open, duplicate, exportFile, rename, remove, restart } = useProjects.getState()
+  const { open, duplicate, exportFile, shareLink, rename, remove, restart } = useProjects.getState()
   const [name, setName] = useState<string | null>(null)
+  const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null)
   const { id, project } = entry
   const title = project?.name ?? 'Proyecto ilegible'
 
@@ -59,16 +60,22 @@ function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: Pr
     const file = exportFile(id)
     if (file) download(fileName(file.name), new Blob([file.content], { type: 'application/json' }))
   }
+  const share = async () => {
+    const url = await shareLink(id)
+    if (!url) return
+    const copied = await navigator.clipboard.writeText(url).then(() => true, () => false)
+    setLink({ url, copied })
+  }
   const commit = () => {
     if (name !== null) rename(id, name)
     setName(null)
   }
   return (
-    <li data-project={id} className="flex items-center gap-3 border-t border-line px-5 py-3 first:border-t-0 max-sm:flex-wrap max-sm:gap-y-1">
+    <li data-project={id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-5 py-3 first:border-t-0">
       {project?.thumbnail
         ? <img src={project.thumbnail} alt="" width={88} height={66} className="h-[66px] w-[88px] shrink-0 rounded object-cover" />
         : <span className="grid h-[66px] w-[88px] shrink-0 place-items-center rounded bg-sage/20">{project && <ContainerShape kind={project.design.container} className="h-12" />}</span>}
-      <div className="min-w-0 grow max-sm:basis-32">
+      <div className="min-w-0 grow basis-32">
         {name !== null ? (
           <input type="text" autoFocus aria-label="Nombre nuevo" maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} onBlur={commit}
             onKeyDown={(e) => {
@@ -89,7 +96,7 @@ function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: Pr
           ? <p className="truncate text-[15px] text-muted">{current ? 'Abierto ahora' : date.format(project.updatedAt)}. {describe(project)}</p>
           : <p className="text-[15px] text-clay">{entry.failure === 'newer' ? 'Es de una versión más reciente de DIORAMA.' : 'El archivo está dañado.'}</p>}
       </div>
-      <div className="flex shrink-0 items-center gap-3 max-sm:w-full max-sm:justify-end max-sm:gap-1">
+      <div className="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end">
         {project && !current && <button type="button" className={button} aria-label={`Abrir ${title}`} onClick={() => open(id) && onClose()}>Abrir</button>}
         {project && current && <button type="button" data-action="restart" className={iconButton} onClick={() => onAsk({ kind: 'restart', id })} aria-label={`Reiniciar ${title}`} title="Reiniciar"><Icon name="restart" /></button>}
         {project && (
@@ -97,10 +104,17 @@ function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: Pr
             <button type="button" data-action="rename" className={iconButton} onClick={() => setName(project.name)} aria-label={`Cambiar el nombre de ${title}`} title="Cambiar el nombre"><Icon name="pencil" /></button>
             <button type="button" className={iconButton} onClick={() => duplicate(id)} aria-label={`Duplicar ${title}`} title="Duplicar"><Icon name="copy" /></button>
             <button type="button" className={iconButton} onClick={save} aria-label={`Descargar ${title}`} title="Descargar como archivo"><Icon name="download" /></button>
+            <button type="button" className={iconButton} onClick={() => void share()} aria-label={`Compartir ${title} con un enlace`} title="Compartir con un enlace"><Icon name="link" /></button>
           </>
         )}
         <button type="button" data-action="remove" className={iconButton} onClick={() => onAsk({ kind: 'remove', id })} aria-label={`Eliminar ${title}`} title="Eliminar"><Icon name="trash" /></button>
       </div>
+      {link && (
+        <div className="basis-full">
+          <p role="status" className="text-[15px]">{link.copied ? 'Enlace copiado.' : 'Copia este enlace.'} Quien lo abra tendrá este terrario desde su primer día; tu historial no viaja con él.</p>
+          <input type="text" readOnly aria-label="Enlace para compartir" value={link.url} onFocus={(e) => e.currentTarget.select()} className="mt-1 h-9 w-full rounded border border-line bg-transparent px-2 text-[15px] text-muted" />
+        </div>
+      )}
     </li>
   )
 }

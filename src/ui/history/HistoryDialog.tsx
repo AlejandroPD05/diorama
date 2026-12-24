@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { getEco, useStudio } from '@/state/studio'
 import { type EcoState, MINUTES_PER_DAY } from '@/ecology/types'
+import { fileName } from '@/persistence/file'
 import { Dialog } from '../Dialog'
-import { moment } from '../format'
+import { download } from '../download'
+import { dayNumber, moment } from '../format'
+import { Icon } from '../Icon'
 import { Chart } from './Chart'
+import { historyCsv } from './csv'
 import { describeEvent, EVENT_FILTERS, type EventFilter, matches } from './events'
 import { metricsFor } from './metrics'
 import { nearest, type RangeId, RANGES, seriesOf, type Window, windowOf } from './series'
@@ -50,6 +54,7 @@ function DataTable({ state, window: w }: { state: EcoState; window: Window }) {
 export function HistoryDialog({ onClose }: { onClose: () => void }) {
   // La instantánea cambia de identidad con cada avance o acción; el estado del motor se muta en el sitio.
   const { plants } = useStudio((s) => s.snapshot)
+  const project = useStudio((s) => s.projectName)
   const state = getEco()
   const [range, setRange] = useState<RangeId>('week')
   const [filter, setFilter] = useState<EventFilter | null>(null)
@@ -92,6 +97,10 @@ export function HistoryDialog({ onClose }: { onClose: () => void }) {
               {w.daily ? 'Cada punto es la media de 24 horas; la franja va del mínimo al máximo.' : 'Una medición por hora.'}{marks.length > 0 && ' Las marcas de la humedad del sustrato son riegos.'}
               {w.end - w.start < RANGES.find((r) => r.id === range)!.minutes && ` Solo hay mediciones desde el ${moment(w.start)}.`}
             </p>
+            <button type="button" className="mt-3 flex h-10 items-center gap-2 rounded-md border border-line px-3 font-medium hover:border-muted active:translate-y-px"
+              onClick={() => download(fileName(`${project} hasta el día ${dayNumber(state.minutes)}`, '.csv'), new Blob([historyCsv(state, w, plants)], { type: 'text/csv;charset=utf-8' }))}>
+              <Icon name="download" className="size-4.5" /> Descargar en CSV
+            </button>
             <DataTable state={state} window={w} />
           </>
         ) : <p className="text-muted">Aún no hay mediciones suficientes. Se toma una por cada hora del ecosistema: deja correr el tiempo o avanza un día.</p>}

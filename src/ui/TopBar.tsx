@@ -3,11 +3,12 @@ import { useProjects } from '@/state/projects'
 import { useStudio } from '@/state/studio'
 import { Icon } from './Icon'
 import { ProjectName } from './projects/ProjectName'
+import { SoundButton } from './SoundButton'
 import { SaveIndicator } from './projects/SaveIndicator'
 
 const iconButton = 'grid size-10 place-items-center rounded-md text-ink hover:bg-line disabled:opacity-35 disabled:hover:bg-transparent'
 
-export function TopBar({ onResetCamera, onOpenProjects, observeButton }: { onResetCamera: () => void; onOpenProjects: () => void; observeButton: RefObject<HTMLButtonElement | null> }) {
+export function TopBar({ onResetCamera, onPhotograph, onOpenProjects, observeButton }: { onResetCamera: () => void; onPhotograph: () => void; onOpenProjects: () => void; observeButton: RefObject<HTMLButtonElement | null> }) {
   const save = useProjects((s) => s.save)
   const theme = useStudio((s) => s.theme)
   const setTheme = useStudio((s) => s.setTheme)
@@ -39,6 +40,10 @@ export function TopBar({ onResetCamera, onOpenProjects, observeButton }: { onRes
         <button type="button" className={iconButton} onClick={onResetCamera} aria-label="Restablecer la cámara" title="Restablecer la cámara">
           <Icon name="reset" />
         </button>
+        <button type="button" className={`${iconButton} max-sm:hidden`} onClick={onPhotograph} aria-label="Fotografiar" title="Fotografiar">
+          <Icon name="camera" />
+        </button>
+        <SoundButton className={`${iconButton} max-sm:hidden`} />
         <button type="button" className={iconButton} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
           aria-label={theme === 'light' ? 'Usar apariencia oscura' : 'Usar apariencia clara'} title={theme === 'light' ? 'Apariencia oscura' : 'Apariencia clara'}>
           <Icon name={theme === 'light' ? 'moon' : 'sun'} />

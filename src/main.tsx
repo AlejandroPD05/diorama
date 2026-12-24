@@ -16,6 +16,18 @@ if (import.meta.env.DEV) Object.assign(window, { __diorama: { clock, getEco, use
 
 showcase()
 
+const openLink = () => void useProjects.getState().receive(location.hash)
+openLink()
+window.addEventListener('hashchange', openLink)
+
+// En desarrollo serviría archivos viejos.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    // Sin él todo funciona igual mientras haya conexión.
+    navigator.serviceWorker.register('./sw.js').catch(() => undefined)
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

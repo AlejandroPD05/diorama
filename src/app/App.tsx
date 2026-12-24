@@ -2,7 +2,14 @@ import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { startAutosave, useProjects } from '@/state/projects'
+import { fileName } from '@/persistence/file'
+import { useEditor } from '@/state/editor'
+import { startSound } from '@/state/sound'
 import { startSimulation, useStudio } from '@/state/studio'
+import { download } from '@/ui/download'
+import { dayNumber } from '@/ui/format'
+import { Icon } from '@/ui/Icon'
+import { SoundButton } from '@/ui/SoundButton'
 import { EcosystemPanel } from '@/ui/EcosystemPanel'
 import { EditorStatus } from '@/ui/EditorStatus'
 import { focusPanel } from '@/ui/focus'
@@ -42,10 +49,25 @@ export function App() {
   const [projectionOpen, setProjectionOpen] = useState(false)
   const [calibrationOpen, setCalibrationOpen] = useState(false)
   const setObserving = useStudio((s) => s.setObserving)
+  const [shot, setShot] = useState('')
 
   const [ready, setReady] = useState(false)
   const [broken, setBroken] = useState(false)
   const onReady = useCallback(() => setReady(true), [])
+
+  const photograph = async () => {
+    const photo = await scene.current?.photograph()
+    const { projectName, snapshot } = useStudio.getState()
+    if (photo) download(fileName(`${projectName}, día ${dayNumber(snapshot.minutes)}`, '.png'), photo)
+    if (observing) setShot(photo ? 'Fotografía descargada.' : 'No se ha podido hacer la fotografía.')
+    // En el estudio, el propio navegador enseña la descarga.
+    else if (!photo) useEditor.getState().notify('No se ha podido hacer la fotografía.')
+  }
+  useEffect(() => {
+    if (!shot) return
+    const timer = setTimeout(() => setShot(''), 4000)
+    return () => clearTimeout(timer)
+  }, [shot])
 
   useEditorKeys()
 
@@ -57,6 +79,7 @@ export function App() {
     if (inStudio && document.activeElement === document.body) focusPanel('left')
   }, [inStudio])
   useEffect(() => (inStudio ? startAutosave() : undefined), [inStudio])
+  useEffect(() => (inStudio ? startSound() : undefined), [inStudio])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -104,7 +127,7 @@ export function App() {
       {projectionOpen && inStudio && <ProjectionDialog onClose={() => setProjectionOpen(false)} />}
       {calibrationOpen && inStudio && <CalibrationDialog onClose={() => setCalibrationOpen(false)} />}
       <div ref={chrome} inert={observing} hidden={!inStudio} className="max-studio:pointer-events-none max-studio:absolute max-studio:inset-0 max-studio:z-10 max-studio:flex max-studio:flex-col max-studio:gap-2 max-studio:p-2">
-        <TopBar observeButton={observeButton} onOpenProjects={() => setProjectsOpen(true)} onResetCamera={() => scene.current?.resetCamera()} />
+        <TopBar onPhotograph={() => void photograph()} observeButton={observeButton} onOpenProjects={() => setProjectsOpen(true)} onResetCamera={() => scene.current?.resetCamera()} />
         <EditorStatus />
         <div data-chrome="bottom" className="studio:contents mt-auto grid min-h-0 grid-cols-2 grid-rows-[minmax(0,1fr)_auto] gap-2">
           <Library />
@@ -113,10 +136,12 @@ export function App() {
         <TimeBar onOpenHistory={() => setHistoryOpen(true)} />
       </div>
       {observing && (
-        <button type="button" autoFocus onClick={() => setObserving(false)}
-          className="absolute top-4 right-5 z-10 h-10 rounded-md px-3 font-medium bg-panel text-ink">
-          Salir (Esc)
-        </button>
+        <div className="absolute top-4 right-5 z-10 flex items-center gap-1 rounded-lg bg-panel p-1 text-ink">
+          <p role="status" className={shot ? 'px-3' : 'sr-only'}>{shot}</p>
+          <button type="button" className="grid size-10 place-items-center rounded-md hover:bg-line" onClick={() => void photograph()} aria-label="Fotografiar" title="Fotografiar"><Icon name="camera" /></button>
+          <SoundButton className="grid size-10 place-items-center rounded-md hover:bg-line" />
+          <button type="button" autoFocus onClick={() => setObserving(false)} className="h-10 rounded-md px-3 font-medium hover:bg-line">Salir (Esc)</button>
+        </div>
       )}
     </main>
   )

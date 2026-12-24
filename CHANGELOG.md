@@ -10,6 +10,11 @@
 - Tres biomas al crear un ecosistema (tropical, templado y árido), cada uno con su demostración y sus especies por delante en la biblioteca.
 - La tapa se abre en la escena según la ventilación.
 - Calibración: se anotan o importan lecturas de un terrario real y el modelo se ajusta a ellas. Enseña el error antes y después, y se puede retirar.
+- Fotografía en PNG de 3840 px de lado largo, sin interfaz, desde el estudio o la observación.
+- Descarga del historial en CSV, con las cifras de las gráficas y los sucesos de cada tramo.
+- Compartir un terrario con un enlace: el diseño, el tamaño de las plantas y la fauna viajan dentro, sin servidor.
+- Instalable y utilizable sin conexión tras la primera visita.
+- Sonido ambiental sintetizado, apagado por defecto: pájaros, grillos, goteo, charca y cochinillas salen del estado del ecosistema.
 
 ### Cambiado
 - Los proyectos pasan al formato 4. Los anteriores se convierten al abrirlos y conservan su ecosistema.

@@ -1,0 +1,19 @@
+{
+  "name": "DIORAMA STUDIO",
+  "short_name": "DIORAMA",
+  "description": "Construye un ecosistema bajo cristal y observa cómo evoluciona.",
+  "lang": "es",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9e4d8",
+  "theme_color": "#e9e4d8",
+  "categories": ["education", "simulation"],
+  "icons": [
+    { "src": "diorama.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

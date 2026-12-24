@@ -15,7 +15,12 @@ import { Snapshots } from './Snapshots'
 
 export interface SceneHandle {
   resetCamera(): void
+  /** Fotografía de lo que se está viendo, sin guías ni interfaz. Null si el navegador no puede hacerla. */
+  photograph(): Promise<Blob | null>
 }
+
+/** Lado largo de las fotografías (px). */
+const PHOTO_SIDE = 3840
 
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)')
 /** Ancho reservado a cada lado para los paneles (px). */
@@ -64,7 +69,30 @@ function CameraRig({ handle }: { handle: Ref<SceneHandle> }) {
     controls.current?.target.copy(target)
     controls.current?.update()
   }, [camera, container])
-  useImperativeHandle(handle, () => ({ resetCamera: reset }), [reset])
+  const get = useThree((s) => s.get)
+  useImperativeHandle(handle, () => ({
+    resetCamera: reset,
+    photograph: () => new Promise((resolve) => {
+      const { gl, scene, size: view } = get()
+      const ratio = gl.getPixelRatio()
+      const scale = Math.min(PHOTO_SIDE, gl.capabilities.maxTextureSize) / Math.max(view.width, view.height)
+      const overlay = scene.getObjectByName('editor-overlay')
+      const shown = overlay?.visible ?? false
+      const shift = camera instanceof PerspectiveCamera && camera.view?.enabled ? { ...camera.view } : null
+      if (overlay) overlay.visible = false
+      if (shift && camera instanceof PerspectiveCamera) camera.clearViewOffset()
+      // El lienzo en pantalla no cambia de tamaño: solo su resolución, y vuelve a la suya antes de que el navegador pinte.
+      gl.setPixelRatio(1)
+      gl.setSize(Math.round(view.width * scale), Math.round(view.height * scale), false)
+      gl.render(scene, camera)
+      gl.domElement.toBlob(resolve, 'image/png')
+      gl.setPixelRatio(ratio)
+      gl.setSize(view.width, view.height, false)
+      if (overlay) overlay.visible = shown
+      if (shift && camera instanceof PerspectiveCamera) camera.setViewOffset(shift.fullWidth, shift.fullHeight, shift.offsetX, shift.offsetY, shift.width, shift.height)
+      gl.render(scene, camera)
+    }),
+  }), [reset, get, camera])
   // Al entrar o salir de la bienvenida la cámara vuelve a su sitio.
   useEffect(reset, [reset, portrait, welcoming])
 

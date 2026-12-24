@@ -130,9 +130,9 @@ Pedidas por el usuario: publicar, hacer todas las ampliaciones mencionadas en el
 | E10-4 | Especies de clima templado y desértico | P1 | E3 | VALIDADA | Modelo 3D, parámetros, miniatura y pruebas de cada una; las suculentas guardan agua y sufren con el aire saturado |
 | E10-5 | Biomas: tropical, templado y desierto | P1 | E10-4 | VALIDADA | Se eligen al crear, cada uno con su demostración, que se mantiene sana 30 días |
 | E10-6 | Calibrar con mediciones reales | P1 | E4 | VALIDADA | Con lecturas introducidas o importadas, el ajuste reduce el error, dice cuánto y se puede retirar |
-| E10-7 | Fotografía en alta resolución | P2 | E2 | PENDIENTE | Descarga un PNG de lo que se ve, sin interfaz |
-| E10-8 | Exportar el historial en CSV | P2 | E6-5 | PENDIENTE | Las cifras coinciden con las gráficas |
-| E10-9 | Instalable y utilizable sin conexión | P2 | E10-1 | PENDIENTE | Tras la primera visita, abre sin red |
-| E10-10 | Sonido ambiental opcional ligado al ecosistema | P3 | E4 | PENDIENTE | Apagado por defecto; cambia con la hora, el agua y la fauna |
-| E10-11 | Compartir un terrario con un enlace | P2 | E10-2 | PENDIENTE | El enlace reproduce el diseño en otro navegador |
+| E10-7 | Fotografía en alta resolución | P2 | E2 | VALIDADA | Descarga un PNG de lo que se ve, sin interfaz |
+| E10-8 | Exportar el historial en CSV | P2 | E6-5 | VALIDADA | Las cifras coinciden con las gráficas |
+| E10-9 | Instalable y utilizable sin conexión | P2 | E10-1 | VALIDADA | Tras la primera visita, abre sin red |
+| E10-10 | Sonido ambiental opcional ligado al ecosistema | P3 | E4 | VALIDADA | Apagado por defecto; cambia con la hora, el agua y la fauna |
+| E10-11 | Compartir un terrario con un enlace | P2 | E10-2 | VALIDADA | El enlace reproduce el diseño en otro navegador |
 | E10-12 | Revisión independiente y correcciones | P1 | Todas | PENDIENTE | Hallazgos corregidos con prueba o descartados con motivo |

@@ -20,7 +20,8 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
   const resumable = useProjects((s) => s.resumable)
   const hasProjects = useProjects((s) => s.hasProjects)
   const problem = useProjects((s) => s.problem)
-  const { createEmpty, openDemo, open } = useProjects.getState()
+  const shared = useProjects((s) => s.shared)
+  const { createEmpty, openDemo, open, openShared } = useProjects.getState()
   const [choosing, setChoosing] = useState(false)
   const [mode, setMode] = useState<Mode>('ecosystem')
   const [biome, setBiome] = useState<BiomeId>('tropical')
@@ -40,6 +41,15 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
           Construye un bosque bajo cristal y mira cómo el agua, la luz y las plantas se las arreglan entre ellas.
         </p>
         <div className="mt-9 grid max-w-[24rem] grid-cols-1 gap-2.5">
+          {shared && (
+            <button type="button" autoFocus onClick={openShared} className={`${option} bg-forest text-on-forest hover:opacity-90`}>
+              <Icon name="link" />
+              <span className="min-w-0">
+                <span className="block truncate">Abrir {shared.name.trim() || 'el terrario compartido'}</span>
+                <span className="block text-[15px] font-normal">Ha llegado con el enlace. Se guardará como proyecto nuevo.</span>
+              </span>
+            </button>
+          )}
           {resumable && (
             <button data-rise type="button" autoFocus onClick={() => open(resumable.id)} className={`${option} bg-forest text-on-forest hover:opacity-90`}>
               <Icon name="play" />
@@ -50,7 +60,7 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
             </button>
           )}
           <button data-rise type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}
-            className={`${option} ${resumable ? 'border border-line bg-panel hover:border-muted' : 'bg-forest text-on-forest hover:opacity-90'}`}>
+            className={`${option} ${resumable || shared ? 'border border-line bg-panel hover:border-muted' : 'bg-forest text-on-forest hover:opacity-90'}`}>
             <Icon name="plus" /> Crear un nuevo ecosistema
           </button>
           {choosing && (
@@ -88,7 +98,7 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
             ))}
           </div>
           <div data-rise className="mt-1 flex flex-wrap gap-x-2">
-            {hasProjects && <button type="button" onClick={onOpenProjects} className={minor}>Todos los proyectos</button>}
+            {(hasProjects || shared) && <button type="button" onClick={onOpenProjects} className={minor}>Todos los proyectos</button>}
             <ImportButton className={`${minor} flex items-center gap-2`}>Importar un archivo</ImportButton>
           </div>
         </div>

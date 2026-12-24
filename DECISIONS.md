@@ -18,7 +18,7 @@
 | D14 | Los shaders se compilan en paralelo antes del primer dibujo (`Warmup`) | En frío, la primera imagen bajó de 12,0 s a 3,0 s en producción. No se usa `compileAsync` porque su promesa se quedó sin resolver en la prueba |
 | D15 | La simulación arranca cuando ya hay imagen | El tiempo de carga no debe contar como tiempo del ecosistema |
 | D16 | El musgo decorativo de piedras y troncos se reseca con la humedad media del sustrato | Seguía verde en un ecosistema muerto; contradecía la idea de sistema vivo |
-| D17 | `postprocessing` instalado aunque aún no se usa | Reservado para la oclusión ambiental (E2-9); si se descarta, se retira junto con el límite de Three |
+| D17 | `postprocessing` instalado aunque aún no se usa | Reservado para la oclusión ambiental (E2-9). Retirado en D74 |
 | D18 | Cambiar el ambiente no reconcilia el estado ecológico | No altera depósitos ni elementos; así arrastrar un control no cuesta fotogramas |
 | D19 | Deshacer actúa sobre el diseño, no sobre el tiempo ni el ambiente | Recuperar una planta no debe rebobinar el ecosistema ni mover la calefacción. La planta vuelve con el tamaño y la salud que tenía |
 | D20 | Las colisiones usan el macizo de cada pieza, no su copa | Las copas se entrecruzan en la naturaleza; de su competencia se ocupa el motor. Entre piedra, madera y orilla se admite apoyo parcial |
@@ -70,3 +70,9 @@
 | D66 | La tapa se mueve con la ventilación | Una apertura del 100 % con la tapa dibujada cerrada contradecía al modelo |
 | D67 | La calibración corrige cuatro factores, no los parámetros de cada planta | Con un termohigrómetro no se puede saber más. Una penalización suave deja como estaba lo que las lecturas no aclaran |
 | D68 | Las lecturas y el ajuste forman parte del diseño | Se guardan, exportan y deshacen con lo demás, y el motor sigue siendo determinista |
+| D69 | El enlace lleva el terrario comprimido tras la almohadilla | No hace falta servidor y el contenido no llega a los registros de nadie: el navegador no envía esa parte |
+| D70 | El enlace no lleva historial ni lecturas | Ocuparía demasiado y son anotaciones personales. Se avisa al compartir; para llevarlo todo está el archivo |
+| D71 | Un enlace se ofrece en la bienvenida, no se abre solo | Abrirlo crea un proyecto y puede haber otro sin guardar |
+| D72 | Service worker propio con la lista exacta de cada compilación | Treinta líneas frente a una dependencia. La versión nueva espera a que se cierre la anterior: nunca se mezclan archivos |
+| D73 | Sonido sintetizado con Web Audio, sin grabaciones | Nada que descargar ni licencias, y cada capa responde a una variable del modelo |
+| D74 | Fuera las dependencias de posprocesado | No se usaban |

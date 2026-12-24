@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { BIOMES, type BiomeId } from '@/domain/biomes'
 import { createDemoDesign } from '@/domain/demo'
 import { YOUNG_PLANT_SIZE } from '@/domain/extent'
+import { packTerrarium, SHARE_KEY, shareable, type SharedTerrarium, unpackTerrarium } from '@/persistence/share'
 import { createEmptyDesign } from '@/domain/starter'
 import type { ContainerKind, DioramaDesign } from '@/domain/types'
 import { createEcoState } from '@/ecology'
@@ -43,6 +44,8 @@ interface ProjectsState {
   failure: SaveFailure | null
   savedAt: number | null
   /** Contenido del diálogo de proyectos. Se lee al abrirlo, no se mantiene al día. */
+  /** Terrario que ha llegado en un enlace y espera a que se decida abrirlo. */
+  shared: SharedTerrarium | null
   entries: ProjectEntry[]
   /** Error al abrir, copiar o renombrar otro proyecto. */
   problem: string | null
@@ -59,6 +62,11 @@ interface ProjectsState {
   exportFile(id: string): { name: string; content: string } | null
   /** Añade como proyecto nuevo el contenido de un archivo y lo abre. */
   importFile(file: Pick<File, 'size' | 'text'>): Promise<boolean>
+  /** Enlace que reproduce un proyecto. Null si no se puede leer o el navegador no sabe comprimirlo. */
+  shareLink(id: string): Promise<string | null>
+  /** Lee la parte del enlace que va tras la almohadilla. Lo que no es un terrario se ignora. */
+  receive(hash: string): Promise<void>
+  openShared(): void
   rename(id: string, name: string): void
   remove(id: string): void
   restart(): void
@@ -98,6 +106,14 @@ function buildDemo(biome: BiomeId, entries: readonly ProjectEntry[] = []): Proje
   const design = createDemoDesign(biome)
   const project = build(freeName(name, entries), 'demo', design, plantSize, false)
   return { ...project, eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize, fauna }) }
+}
+
+/** El terrario de un enlace empieza en su primer día, con las plantas y la fauna que tenía al compartirlo. */
+function buildShared(shared: SharedTerrarium, entries: readonly ProjectEntry[] = []): Project {
+  const { design, plantSize, sizes, fauna, mode } = shared
+  const name = shared.name.trim().slice(0, MAX_NAME) || 'Terrario compartido'
+  const project = build(freeName(name, entries), 'demo', design, plantSize, false, mode)
+  return { ...project, eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize: sizes, fauna }) }
 }
 
 const UNREADABLE = {
@@ -143,6 +159,7 @@ export const useProjects = create<ProjectsState>()((set, get) => {
     status: 'saved',
     failure: null,
     savedAt: null,
+    shared: null,
     entries: [],
     problem: null,
 
@@ -173,6 +190,7 @@ export const useProjects = create<ProjectsState>()((set, get) => {
         return
       }
       set({ screen: 'welcome', current: null, status: 'saved', failure: null, savedAt: null, problem: null })
+      set({ shared: null })
       showcase()
     },
 
@@ -261,6 +279,59 @@ export const useProjects = create<ProjectsState>()((set, get) => {
       enter({ ...project, revision: saved.revision })
       if (result.ecoReset) useEditor.getState().notify(ECO_RESET)
       return true
+    },
+
+    shareLink: async (id) => {
+      let project: Pick<Project, 'name' | 'mode' | 'design' | 'plantSize' | 'eco'> | null = null
+      if (id === get().current?.id) {
+        const { projectName: name, mode, design } = studio()
+        project = { name, mode, design, plantSize: get().current!.plantSize, eco: getEco() }
+      } else {
+        const result = projectStore.read(id)
+        if (result?.ok) project = result.project
+      }
+      if (!project) {
+        set({ problem: 'No se ha podido leer el proyecto para compartirlo.' })
+        return null
+      }
+      try {
+        return location.href.split('#')[0] + await packTerrarium(shareable(project.name, project.mode, project.design, project.plantSize, project.eco))
+      } catch {
+        set({ problem: 'Este navegador no puede crear el enlace. Descarga el proyecto como archivo y envíalo.' })
+        return null
+      }
+    },
+
+    receive: async (hash) => {
+      if (!hash.startsWith(SHARE_KEY)) return
+      let shared: SharedTerrarium | null = null
+      try {
+        shared = await unpackTerrarium(hash)
+      } catch {
+        // Se explica más abajo.
+      }
+      // Fuera de la barra de direcciones: recargar no debe volver a ofrecerlo.
+      window.history.replaceState(null, '', location.href.split('#')[0])
+      if (get().screen === 'studio') {
+        get().goHome()
+        if (get().screen === 'studio') {
+          useEditor.getState().notify('No se ha abierto el enlace: antes hay que poder guardar este proyecto.')
+          return
+        }
+      }
+      if (!shared) {
+        set({ problem: 'El enlace está incompleto o no es de DIORAMA. Pide que te lo envíen otra vez.' })
+        return
+      }
+      studio().load(buildShared(shared))
+      set({ shared, resumable: null, problem: null })
+    },
+
+    openShared: () => {
+      const { shared } = get()
+      if (!shared) return
+      set({ shared: null })
+      start(buildShared(shared, projectStore.list()))
     },
 
     rename: (id, typed) => {
