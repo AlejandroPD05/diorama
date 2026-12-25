@@ -1,4 +1,4 @@
-# DIORAMA 1.1.0 — Informe final
+# DIORAMA 1.2.0 — Informe final
 
 2026-12-25. Lo que sigue está implementado y comprobado salvo donde se dice lo contrario.
 
@@ -19,11 +19,11 @@
 
 ## Funcionalidades verificadas
 
-- Los veinte pasos de aceptación, automatizados con la interfaz real en Chromium y en Firefox.
+- Los veinte pasos de aceptación, automatizados con la interfaz real en Chromium, Firefox y WebKit.
 - Los quince requisitos de prueba de §16, cada uno con su prueba automática. La lista está en [TEST_REPORT.md](../TEST_REPORT.md).
 - 60 fotogramas por segundo a 1440×900 en una RTX 3060, también a 100×, y memoria de GPU estable.
 
-**Sin verificar:** móviles y tabletas reales, Safari, lectores de pantalla, gráficos integrados y la exactitud del modelo frente a un terrario real. El sonido se ha medido, no escuchado.
+**Sin verificar:** móviles y tabletas reales, Safari en un Mac o un iPhone, lectores de pantalla, gráficos integrados y la exactitud del modelo frente a un terrario real. El sonido se ha medido, no escuchado.
 
 ## Arquitectura definitiva
 
@@ -37,16 +37,14 @@ Luz y sombra por zonas, temperatura, ciclo del agua cerrado (sustrato, drenaje, 
 
 | Prueba | Resultado |
 | --- | --- |
-| Unitarias | 278 de 278 |
-| Interacción en Chromium | 63 de 63 |
-| Aceptación en Firefox | 1 de 1 |
+| Unitarias | 298 de 298 |
+| Interacción en Chromium | 65 de 65 |
+| Aceptación en Firefox y en WebKit | 1 de 1 en cada uno |
 | Tipos, lint y compilación | sin errores |
 
 ## Problemas conocidos
 
 - La consola muestra un aviso de `THREE.Clock` que emite React Three Fiber.
-- El agua sobrante solo sale abriendo la tapa: el recipiente no tiene desagüe.
-- Al mover una charca queda su hueco en el terreno. Se rellena con el pincel de elevar.
 - En Firefox la primera carga es lenta: unos 13 s en desarrollo.
 - Los proyectos viven en el navegador: borrar sus datos los elimina. Conviene descargar una copia de los importantes.
 

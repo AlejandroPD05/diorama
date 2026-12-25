@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { catalogItem } from '@/domain/catalog'
 import { footprintHalfExtent, isInside } from '@/domain/containers'
-import { changeContainer, digPond, findFreeSpot, hasGround, isOutside, maxRelief, minRelief, placementProblem, type PlacementProblem } from '@/domain/placement'
-import { sculptTerrain, surfaceHeight } from '@/domain/terrain'
+import { changeContainer, findFreeSpot, hasGround, isOutside, maxRelief, placementProblem, type PlacementProblem } from '@/domain/placement'
+import { digPond, noteRaised, removePond } from '@/domain/ponds'
+import { minRelief, sculptTerrain, surfaceHeight } from '@/domain/terrain'
 import type { ContainerKind, DioramaDesign, DioramaElement, SubstrateLayer } from '@/domain/types'
 import { GESTURE } from './history'
 import { getEco, useStudio } from './studio'
@@ -49,13 +50,24 @@ function createElement(variant: DioramaElement['variant'], x: number, z: number)
 
 const draftOf = (element: DioramaElement): Draft => ({ element, problem: placementProblem(studio().design, element, growthOf(element.id)) })
 
-/** Inserta o sustituye un elemento. Una charca excava además su vaso, a partir de `terrain`. */
-function withElement(design: DioramaDesign, element: DioramaElement, terrain = design.terrain): DioramaDesign {
-  const exists = design.elements.some((e) => e.id === element.id)
-  const elements = exists ? design.elements.map((e) => (e.id === element.id ? element : e)) : [...design.elements, element]
-  const next = { ...design, elements }
-  return element.category === 'water' ? { ...next, terrain: digPond({ ...next, terrain }, element) } : next
+/** Inserta o sustituye un elemento. Una charca excava además su vaso y rellena el que tenía en `from`, el diseño del que parte el gesto. */
+function withElement(design: DioramaDesign, element: DioramaElement, from = design): DioramaDesign {
+  if (element.category !== 'water') return { ...design, elements: insert(design.elements, element) }
+  // El terreno y lo que cada charca apunta de él van juntos: los dos salen del mismo diseño.
+  const base = { ...design, terrain: from.terrain, elements: from.elements }
+  const old = from.elements.find((e) => e.id === element.id)
+  // Girarla no toca el terreno.
+  if (old?.category === 'water' && old.x === element.x && old.z === element.z && old.scale === element.scale) {
+    return { ...base, elements: insert(base.elements, { ...element, dug: old.dug }) }
+  }
+  const { terrain, elements } = removePond(base, element.id)
+  // Conserva su puesto en la lista.
+  const at = old ? from.elements.indexOf(old) : elements.length
+  return digPond({ ...base, terrain, elements: elements.toSpliced(at, 0, { ...element, dug: {} }) }, element.id)
 }
+
+const insert = (elements: readonly DioramaElement[], element: DioramaElement) =>
+  elements.some((e) => e.id === element.id) ? elements.map((e) => (e.id === element.id ? element : e)) : [...elements, element]
 
 interface Spot { x: number; z: number }
 
@@ -188,7 +200,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
     }
     const key = gesture === undefined ? `${id}:${Object.keys(patch).join()}` : `${GESTURE}${gesture}`
     // Cada paso intermedio excava desde el relieve inicial: ir y volver no deja huella.
-    edit(withElement(design, next, studio().stepBase(key).terrain), key)
+    edit(withElement(design, next, studio().stepBase(key)), key)
   },
 
   duplicate: () => {
@@ -225,8 +237,9 @@ export const useEditor = create<EditorState>()((set, get) => ({
   remove: () => {
     const { design, edit } = studio()
     const id = get().selectedId
-    if (!design.elements.some((e) => e.id === id)) return
-    edit({ ...design, elements: design.elements.filter((e) => e.id !== id) })
+    const element = design.elements.find((e) => e.id === id)
+    if (!element) return
+    edit(element.category === 'water' ? removePond(design, element.id) : { ...design, elements: design.elements.filter((e) => e !== element) })
     set({ selectedId: null, draft: null })
   },
 
@@ -235,7 +248,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
     const { design, edit } = studio()
     if (tool.kind !== 'sculpt' || !hasGround(design)) return
     const terrain = sculptTerrain(design.terrain, x, z, tool.radius, amount * tool.direction, minRelief(design), maxRelief(design))
-    edit({ ...design, terrain }, `${GESTURE}${gesture}`)
+    edit({ ...design, terrain, elements: noteRaised(design.elements, design.terrain, terrain) }, `${GESTURE}${gesture}`)
   },
 
   setContainer: (kind) => {

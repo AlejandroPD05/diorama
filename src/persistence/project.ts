@@ -5,7 +5,8 @@ import { CONTAINERS } from '@/domain/containers'
 import { FAUNA_IDS, type FaunaId } from '@/domain/fauna'
 import { isPlausible } from '@/domain/readings'
 import { SPECIES } from '@/domain/species'
-import { type ContainerKind, type DioramaDesign, type DioramaElement, isPlant, type PlantSpeciesId, type SubstrateMaterial } from '@/domain/types'
+import { TERRAIN_SIZE } from '@/domain/terrain'
+import { type ContainerKind, type DioramaDesign, type DioramaElement, isPlant, type PlantSpeciesId, type PondBed, type SubstrateMaterial } from '@/domain/types'
 import { createEcoState, reviewDiagnoses } from '@/ecology'
 import { createHistory } from '@/ecology/history'
 import { type EcoCells, type EcoState, HISTORY_CAPACITY, HISTORY_KEYS, SEVERITIES, STRESS_FACTORS, SYSTEM_DIAGNOSES } from '@/ecology/types'
@@ -234,6 +235,16 @@ function readFit(value: unknown): CalibrationFit {
   }
 }
 
+/** Un vaso ilegible se descarta: se tratará como el de un proyecto antiguo, que se deduce del terreno. */
+function readBed(value: unknown): { dug?: PondBed } {
+  if (value === undefined) return {}
+  const dug: PondBed | null = attempt(() => Object.fromEntries(Object.entries(record(value, 'dug')).map(([i, h]) => {
+    if (!/^\d{1,4}$/.test(i) || Number(i) >= TERRAIN_SIZE ** 2) throw new InvalidData('dug: celda desconocida')
+    return [i, number(h, 'dug', 0, 5)]
+  })))
+  return dug ? { dug } : {}
+}
+
 function readElement(value: unknown, path: string): DioramaElement {
   const e = record(value, path)
   const category = VARIANTS.get(e.variant)
@@ -244,6 +255,7 @@ function readElement(value: unknown, path: string): DioramaElement {
     x: number(e.x, `${path}.x`, -MAX_COORDINATE, MAX_COORDINATE), z: number(e.z, `${path}.z`, -MAX_COORDINATE, MAX_COORDINATE),
     yOffset: number(e.yOffset, `${path}.yOffset`, -MAX_COORDINATE, MAX_COORDINATE), rotation: [rx, ry, rz],
     scale: number(e.scale, `${path}.scale`, 0.01, 10), seed: number(e.seed, `${path}.seed`),
+    ...(category === 'water' ? readBed(e.dug) : {}),
   } as DioramaElement
 }
 

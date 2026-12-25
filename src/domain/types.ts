@@ -60,10 +60,15 @@ export interface WoodElement extends ElementBase {
   category: 'wood'
   variant: WoodVariant
 }
+/** Altura retirada (dm) en cada celda del terreno, por su índice en `heights`. */
+export type PondBed = Record<string, number>
+
 /** Zona de agua: disco de radio `scale` dm con la lámina a la altura de la superficie local. */
 export interface WaterElement extends ElementBase {
   category: 'water'
   variant: 'pond'
+  /** Lo que se excavó para ella: se devuelve al terreno al moverla o quitarla. Falta en proyectos antiguos. */
+  dug?: PondBed
 }
 export type DioramaElement = PlantElement | RockElement | WoodElement | WaterElement
 

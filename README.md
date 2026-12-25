@@ -4,14 +4,15 @@ Simulador 3D de ecosistemas en miniatura: un bosque o un desierto bajo cristal q
 
 **[Abrir DIORAMA](https://alejandropd05.github.io/diorama/)**
 
-Versión 1.1.0. Funciona sin conexión tras la primera visita y se puede instalar. Qué hace, qué se ha comprobado y qué no: [informe final](docs/FINAL_REPORT.md).
+Versión 1.2.0. Funciona sin conexión tras la primera visita y se puede instalar. Qué hace, qué se ha comprobado y qué no: [informe final](docs/FINAL_REPORT.md).
 
 ```bash
 npm install
 npm run dev        # http://127.0.0.1:5210
 npm test           # pruebas unitarias
-npm run test:e2e   # interacción; la primera vez: npx playwright install chromium firefox
+npm run test:e2e   # interacción; la primera vez: npx playwright install chromium firefox webkit
 npm run test:e2e:firefox  # recorrido de aceptación en Firefox
+npm run test:e2e:webkit   # y en WebKit, el motor de Safari
 npm run lint
 npm run build      # genera dist/; npm run preview lo sirve
 npm run thumbnails # rehace las miniaturas de la biblioteca; requiere npm run dev en marcha

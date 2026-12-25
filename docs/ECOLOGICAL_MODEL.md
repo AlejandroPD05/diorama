@@ -192,11 +192,11 @@ total = ledger.input − ledger.lost
 | Riego | Zonas de agua eliminadas |
 | Vapor que entra cuando la habitación está más húmeda | Agua del sustrato retirado |
 | Zonas de agua nuevas (llegan llenas) | Aire expulsado al reducir el volumen |
-| Sustrato añadido (llega al 50 % de su capacidad; en el árido, al 40 %) | |
+| Sustrato añadido (llega al 50 % de su capacidad; en el árido, al 40 %) | Agua sobrante que se retira a mano del fondo |
 | Aire que entra al ampliar el volumen | |
 
 Al cambiar de recipiente, lo que contenían las celdas que quedan fuera se reparte entre las activas. Con ventilación 0 no
-hay ninguna salida.
+sale nada por sí solo: solo lo que retire el usuario.
 
 ## 6. Estado inicial
 
@@ -252,7 +252,7 @@ se considera sin cambios.
 | Uno por factor de planta | tensión del factor ≥ 0,3 en alguna planta | < 0,2 en todas durante un día |
 | `soil-drying` | pierde ≥ 0,02 de saturación al día y en 7 días lo notará la especie más exigente | < 0,01 al día o más de 9 días |
 | `nutrients-falling` | al ritmo de la última semana bajará de 0,25 en 45 días | más de 55 días |
-| `waterlogged-base` | el agua libre supera el drenaje en 20 ml | deja de superarlo |
+| `waterlogged-base` | el agua libre supera el drenaje en 20 ml | lo supera en menos de 5 ml |
 | `fungi-favourable` | hongos capaces de fructificar en el 10 % del suelo | menos del 5 % |
 | `decomposing` | hay plantas muertas con restos visibles | no quedan |
 
@@ -312,7 +312,7 @@ Hacen falta seis mediciones que abarquen un día; se usan como mucho las tres ú
 - Los umbrales de respuesta de las especies son decisiones de diseño, no datos publicados.
 - Los nutrientes no se difunden entre celdas: una planta puede agotar su zona de raíces junto a suelo todavía fértil.
 - No hay desagüe ni volumen máximo de agua libre: lo que se riegue de más en un recipiente cerrado se acumula en el
-  drenaje y solo sale por ventilación.
+  drenaje y solo sale por ventilación o retirándolo a mano.
 - La resolución (~1,6–2,6 cm por celda) no distingue raíces ni microrrelieve.
 - El determinismo está garantizado en un mismo motor de JavaScript; `Math.exp` y afines pueden diferir en el último bit
   entre motores.

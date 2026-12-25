@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CONTAINERS } from '@/domain/containers'
+import { createDemoDesign } from '@/domain/demo'
 import { placementProblem } from '@/domain/placement'
 import { createEmptyDesign } from '@/domain/starter'
+import { surfaceHeight } from '@/domain/terrain'
+import type { WaterElement } from '@/domain/types'
 import { soilMoistureAt } from '@/ecology'
 import { nextGesture, useEditor, WATERING_RADIUS } from '@/state/editor'
 import { DesignHistory } from '@/state/history'
@@ -127,6 +130,77 @@ describe('editor', () => {
     editor().commitDraft()
     expect(editor().draft).toBeNull()
     expect(studio().canRedo).toBe(true)
+  })
+
+  it('mover, encoger o quitar una charca no deja hueco', () => {
+    studio().setDesign(design())
+    const before = studio().design.terrain.heights
+    const gap = (heights: readonly number[]) => Math.max(...heights.map((h, i) => Math.abs(h - before[i]!)))
+    editor().startPlacing('pond')
+    editor().hover(-0.5, 0.1)
+    editor().commitDraft()
+    const { id } = studio().design.elements[0]!
+    editor().select(id)
+    expect(gap(studio().design.terrain.heights)).toBeGreaterThan(0.05)
+    const placed = studio().design.terrain.heights
+    editor().transform({ rotation: [0, 1, 0] })
+    expect(studio().design.terrain.heights).toEqual(placed)
+
+    editor().beginDraft(id)
+    editor().hover(0.6, 0)
+    editor().commitDraft()
+    const { terrain } = studio().design
+    const old = Math.round(((-0.5 + terrain.halfExtent) / (2 * terrain.halfExtent)) * (terrain.size - 1))
+    const row = Math.round(((0.1 + terrain.halfExtent) / (2 * terrain.halfExtent)) * (terrain.size - 1))
+    expect(terrain.heights[row * terrain.size + old]).toBeCloseTo(before[row * terrain.size + old]!, 9)
+
+    editor().transform({ scale: 0.5 }, nextGesture())
+    editor().transform({ scale: 0.2 }, nextGesture())
+    editor().remove()
+    expect(gap(studio().design.terrain.heights)).toBeLessThan(1e-9)
+  })
+
+  it('tocar otra cosa no cambia el terreno, y quitar una charca no ciega la de al lado', () => {
+    studio().setDesign(createDemoDesign())
+    const { terrain, elements } = studio().design
+    const stone = elements.find((e) => e.category === 'rock')!
+    editor().select(stone.id)
+    editor().remove()
+    expect(studio().design.terrain).toBe(terrain)
+
+    studio().setDesign(design())
+    for (const x of [-0.35, 0.35]) {
+      editor().startPlacing('pond')
+      editor().hover(x, 0)
+      editor().commitDraft()
+    }
+    expect(studio().design.elements).toHaveLength(2)
+    const [first, second] = studio().design.elements as [WaterElement, WaterElement]
+    const depth = () => surfaceHeight(studio().design, second.x + second.scale, 0) - surfaceHeight(studio().design, second.x, 0)
+    const deep = depth()
+    editor().select(first.id)
+    editor().remove()
+    expect(depth()).toBeGreaterThan(deep * 0.75)
+  })
+
+  it('en un arrastre junto a otra charca, la vecina apunta solo lo que de verdad se excavó', () => {
+    studio().setDesign(design())
+    const before = studio().design.terrain.heights
+    // Las muy pequeñas se vuelven a ahondar en cuanto cambia el terreno que comparten.
+    for (const [x, scale] of [[0.3, 0.15], [-0.05, 0.32]] as const) {
+      editor().startPlacing('pond')
+      editor().patchDraft({ scale })
+      editor().hover(x, 0)
+      editor().commitDraft()
+    }
+    const [still, moving] = studio().design.elements as [WaterElement, WaterElement]
+    editor().select(moving.id)
+    const gesture = nextGesture()
+    for (const x of [-0.1, -0.2, -0.3, -0.4, -0.5]) editor().transform({ x }, gesture)
+    editor().remove()
+    editor().select(still.id)
+    editor().remove()
+    expect(Math.max(...studio().design.terrain.heights.map((h, i) => Math.abs(h - before[i]!)))).toBeLessThan(1e-9)
   })
 
   it.each([0.24, 0.7])('agrandar una charca y volver no estropea el terreno (sustrato de %s dm)', (thickness) => {

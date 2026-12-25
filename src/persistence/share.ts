@@ -61,7 +61,7 @@ export function shareable(name: string, mode: Mode, design: DioramaDesign, plant
     design: {
       ...design,
       terrain: { ...design.terrain, heights: design.terrain.heights.map(round) },
-      elements: design.elements.map((e) => ({ ...e, x: round(e.x), z: round(e.z), yOffset: round(e.yOffset), scale: round(e.scale), rotation: e.rotation.map(round) as [number, number, number] })),
+      elements: design.elements.map((e) => ({ ...e, x: round(e.x), z: round(e.z), yOffset: round(e.yOffset), scale: round(e.scale), rotation: e.rotation.map(round) as [number, number, number], ...(e.category === 'water' && e.dug !== undefined ? { dug: Object.fromEntries(Object.entries(e.dug).map(([i, h]) => [i, round(h)])) } : {}) })),
       // Las lecturas son anotaciones de quien lo comparte; el ajuste sí cambia cómo se comporta el terrario.
       ...(design.calibration ? { calibration: { readings: [], fit: design.calibration.fit } } : {}),
     },

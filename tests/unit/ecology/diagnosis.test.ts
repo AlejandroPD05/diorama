@@ -20,6 +20,34 @@ const after = (env: Partial<EnvironmentSettings>, days: number, base: DioramaDes
 }
 
 describe('diagnósticos', () => {
+  it('mientras avisa de que sobra agua, queda agua que retirar', () => {
+    const s = begin()
+    for (let i = 0; i < 4; i++) applyEcoAction(s, demo, { type: 'water', liters: 0.4 })
+    let warned = 0
+    for (let hour = 0; hour < 14 * 24; hour++) {
+      advanceEcosystem(s, demo, 60)
+      if (!find(s, 'waterlogged-base')) continue
+      warned++
+      expect(summarize(s, demo).surplusWater).toBeGreaterThanOrEqual(0.005)
+    }
+    expect(warned).toBeGreaterThan(24)
+    expect(find(s, 'waterlogged-base')).toBeUndefined()
+  })
+
+  it('una muerte se diagnostica en el mismo paso, aunque se pause justo después', () => {
+    const { s, d } = after({ roomTemperature: 38 }, 4)
+    let deaths = 0
+    for (let i = 0; i < (20 * DAY) / 10; i++) {
+      const alive = Object.values(s.plants).filter((p) => p.alive).length
+      advanceEcosystem(s, d, 10)
+      const died = alive - Object.values(s.plants).filter((p) => p.alive).length
+      if (died === 0) continue
+      deaths += died
+      expect(find(s, 'decomposing')?.plants).toEqual(Object.values(s.plants).filter((p) => !p.alive).map((p) => p.id))
+    }
+    expect(deaths).toBeGreaterThan(1)
+  })
+
   it('no encuentra problemas en la demostración recién abierta', () => {
     expect(begin().diagnoses).toEqual([])
   })

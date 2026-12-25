@@ -6,6 +6,9 @@ export const TERRAIN_SIZE = 49
 
 export const substrateThickness = (layers: readonly SubstrateLayer[]) => layers.reduce((s, l) => s + l.thickness, 0)
 
+/** Relieve más bajo permitido: deja siempre una pizca de sustrato sobre la base. */
+export const minRelief = (design: Pick<DioramaDesign, 'substrate'>) => 0.06 - substrateThickness(design.substrate)
+
 /** Relieve natural: colinas de baja frecuencia más irregularidad fina. */
 export function createTerrain(kind: ContainerKind, seed: number, amplitude = 0.22): Terrain {
   const halfExtent = footprintHalfExtent(kind)

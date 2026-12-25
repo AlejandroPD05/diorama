@@ -60,7 +60,7 @@ export function describeDiagnosis(d: Diagnosis, plants: readonly PlantState[]): 
     waterlogging: () => ({
       title: 'Las raíces están encharcadas',
       explanation: `Afecta a ${affected}. En las raíces de la más afectada hay un ${percent(n('value'))} de humedad y su especie tolera bien hasta un ${percent(n('need'))}.`,
-      intervention: 'Deja de regar y abre la tapa para que se evapore el agua sobrante.',
+      intervention: 'Deja de regar, retira el agua que sobre en el fondo y abre la tapa para que el suelo se seque.',
     }),
     'dry-air': () => ({
       title: 'El aire está demasiado seco',
@@ -105,7 +105,7 @@ export function describeDiagnosis(d: Diagnosis, plants: readonly PlantState[]): 
     'waterlogged-base': () => ({
       title: 'Sobra agua en el fondo',
       explanation: `La capa de drenaje admite ${liters(n('capacity'))} y hay ${liters(n('excess'))} de más, que suben hacia las raíces.`,
-      intervention: 'No riegues y abre la tapa: el agua solo sale evaporándose. Una capa de grava más gruesa admite más.',
+      intervention: 'Retírala con el botón que hay bajo el riego y no riegues mientras tanto. Una capa de grava más gruesa admite más.',
     }),
     'fungi-favourable': () => ({
       title: 'Condiciones favorables para los hongos',

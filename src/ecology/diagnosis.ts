@@ -7,7 +7,7 @@ import { faunaCount, faunaLimit } from './fauna'
 import { type Grid, saturation } from './grid'
 import { dailyMeanLight, overlapFraction } from './light'
 import {
-  DIAGNOSIS_LINGER, DRYING, FAUNA_DECLINE, FLOOD_MARGIN, FRUITING_BIOMASS, FUNGI_SHARE, IMPOVERISHING, NOTABLE_STRESS, REMAINS_SIZE, SEVERITY, SHADE_HEIGHT_RANGE,
+  DIAGNOSIS_LINGER, DRYING, FAUNA_DECLINE, FLOOD_LEAVE, FLOOD_MARGIN, FRUITING_BIOMASS, FUNGI_SHARE, IMPOVERISHING, NOTABLE_STRESS, REMAINS_SIZE, SEVERITY, SHADE_HEIGHT_RANGE,
 } from './params'
 import { surroundings, tensions } from './plants'
 import { rootFertility } from './nutrients'
@@ -177,7 +177,7 @@ function impoverishing(state: EcoState, previous: Previous): Finding | null {
 /** El agua libre rebasa la capa de drenaje y empieza a encharcar las raíces. */
 function flooded(state: EcoState, grid: Grid, previous: Previous): Finding | null {
   const excess = state.drainageWater - grid.drainageCapacity
-  if (excess <= (previous.has('waterlogged-base') ? 0 : FLOOD_MARGIN)) return null
+  if (excess <= (previous.has('waterlogged-base') ? FLOOD_LEAVE : FLOOD_MARGIN)) return null
   const severity = meanSaturation(state, grid) > 1 ? 'warning' : 'notice'
   return { kind: 'waterlogged-base', severity, plants: [], data: { excess, capacity: grid.drainageCapacity } }
 }

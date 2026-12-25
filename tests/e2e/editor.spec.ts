@@ -140,6 +140,25 @@ test('una charca excava el terreno y se puede seleccionar', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Elemento seleccionado' })).toBeVisible()
 })
 
+test('arrastrar una charca se lleva su hueco', async ({ page }) => {
+  await open(page)
+  await stage(page)
+  await library(page).getByRole('button', { name: 'Charca' }).click()
+  await clickAt(page, -0.5, 0.3)
+  await expect.poll(async () => (await elements(page)).length).toBe(1)
+  await page.keyboard.press('Escape')
+  await clickAt(page, -0.5, 0.3, 0.16)
+  await expect(page.getByRole('heading', { name: 'Elemento seleccionado' })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(async () => (await elements(page))[0]!.x).toBeGreaterThan(-0.5)
+  await drag(page, await at(page, (await elements(page))[0]!.x, 0.3, 0.16), await at(page, 0.6, 0.3, 0.16))
+  await expect.poll(async () => (await elements(page))[0]!.x).toBeGreaterThan(0.3)
+  const { terrain } = await design(page)
+  const column = Math.round(((-0.5 + terrain.halfExtent) / (2 * terrain.halfExtent)) * (terrain.size - 1))
+  const row = Math.round(((0.3 + terrain.halfExtent) / (2 * terrain.halfExtent)) * (terrain.size - 1))
+  expect(terrain.heights[row * terrain.size + column]).toBeCloseTo(0, 6)
+})
+
 test('buscar y filtrar en la biblioteca', async ({ page }) => {
   await open(page)
   const panel = library(page)
@@ -177,10 +196,10 @@ test('cambiar de recipiente, capas y relieve se deshace paso a paso', async ({ p
   const p = await at(page, along(top % size), along(Math.floor(top / size)))
   await page.mouse.move(p.x, p.y)
   await page.mouse.down()
-  await page.waitForTimeout(500)
+  // El pincel avanza por fotograma dibujado: se mantiene hasta que se nota, no un tiempo fijo.
+  await expect.poll(async () => Math.max(...(await design(page)).terrain.heights.map((h, i) => h - before[i]!))).toBeGreaterThan(0.03)
   await page.mouse.up()
   const after = (await design(page)).terrain.heights
-  expect(Math.max(...after.map((h, i) => h - before[i]!))).toBeGreaterThan(0.03)
   expect(Math.min(...after.map((h, i) => h - before[i]!))).toBeGreaterThanOrEqual(0)
   await page.keyboard.press('Escape')
   for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z')

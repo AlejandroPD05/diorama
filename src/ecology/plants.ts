@@ -96,14 +96,19 @@ function growthResponse(minimum: number, g: PlantGeometry): number {
   return minimum * (1 - COLIMITATION + COLIMITATION * mean) * humid
 }
 
-export function updatePlants(state: EcoState, grid: Grid): void {
+/** Devuelve cuántas plantas mueren en este paso. */
+export function updatePlants(state: EcoState, grid: Grid): number {
+  let deaths = 0
   for (let i = 0; i < grid.plants.length; i++) {
     const g = grid.plants[i]
     const p = state.plants[g.id]
     if (!p) continue
-    if (p.alive) live(state, grid, i, p)
-    else decay(state, grid, g, p)
+    if (p.alive) {
+      live(state, grid, i, p)
+      if (!p.alive) deaths++
+    } else decay(state, grid, g, p)
   }
+  return deaths
 }
 
 function live(state: EcoState, grid: Grid, i: number, p: PlantState): void {

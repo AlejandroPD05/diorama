@@ -38,6 +38,21 @@ test('regar sube la humedad del sustrato y abrir la tapa seca el aire', async ({
   await expect.poll(() => reading(page, 'Humedad del aire')).toBeLessThan(air)
 })
 
+test('el agua que no cabe en el drenaje se retira y queda anotada', async ({ page }) => {
+  const problems = await open(page)
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  await expect(page.getByRole('button', { name: 'No sobra agua en el fondo' })).toHaveAttribute('aria-disabled', 'true')
+  const dose = page.getByRole('slider', { name: 'Riego' })
+  await dose.focus()
+  await dose.press('End')
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Regar' }).click()
+  await page.getByRole('button', { name: /^Retirar .+ que sobran$/ }).click()
+  await expect(page.getByRole('button', { name: 'No sobra agua en el fondo' })).toBeFocused()
+  await page.getByRole('button', { name: 'Historial' }).click()
+  await expect(page.getByText(/^Se retiran .+ de agua$/).first()).toBeVisible()
+  expect(problems).toEqual([])
+})
+
 test('el modo observación oculta la interfaz y Esc la devuelve', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'Observar' }).click()

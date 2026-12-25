@@ -34,7 +34,7 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
   }, { scope: root })
 
   return (
-    <div ref={root} className="absolute inset-0 z-20 flex overflow-y-auto bg-linear-to-r from-paper from-30% via-paper/80 via-45% to-transparent to-65% max-md:bg-none">
+    <div ref={root} className="absolute inset-0 z-20 flex overflow-y-auto welcome-veil">
       <div className="my-auto w-full max-w-[34rem] px-8 py-10 max-md:bg-paper/90 md:pl-[max(2rem,7vw)]">
         <h1 data-rise className="text-[clamp(2.6rem,5vw,4.2rem)] leading-none font-bold tracking-[0.2em]">DIORAMA</h1>
         <p data-rise className="mt-5 max-w-[26rem] font-serif text-[22px] leading-snug text-muted">

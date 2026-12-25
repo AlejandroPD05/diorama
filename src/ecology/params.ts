@@ -320,6 +320,8 @@ export const DRYING = { window: 24, enter: 0.02, leave: 0.01, days: 7, daysLeave
 export const IMPOVERISHING = { window: 168, minimum: 72, perDay: 0.002, scarce: 0.25, days: 45, daysLeave: 55 } as const
 /** Agua libre por encima del drenaje que se considera exceso (L). */
 export const FLOOD_MARGIN = 0.02
+/** El aviso se retira al bajar de aquí (L). El botón de retirarla sigue activo algo más, para que nunca remita a un botón apagado. */
+export const FLOOD_LEAVE = 0.005
 /** Pérdida diaria de población con la que la fauna entra en un diagnóstico y con la que sale. */
 export const FAUNA_DECLINE = { enter: 0.03, leave: 0.01 } as const
 /** Fracción del suelo con hongos capaces de fructificar. */

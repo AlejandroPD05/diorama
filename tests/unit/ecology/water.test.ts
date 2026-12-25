@@ -153,6 +153,24 @@ describe('aire y suelo', () => {
     expect(s.drainageWater).toBeGreaterThan(drainage)
   })
 
+  it('retirar el agua sobrante deja lleno el drenaje, cuadra el balance y solo se apunta si sobraba', () => {
+    const d = design()
+    const s = createEcoState(d)
+    applyEcoAction(s, d, { type: 'water', liters: 3 })
+    const { surplusWater } = summarize(s, d)
+    expect(surplusWater).toBeGreaterThan(0.1)
+    expect(s.diagnoses.map((x) => x.kind)).toContain('waterlogged-base')
+    applyEcoAction(s, d, { type: 'drain' })
+    expect(summarize(s, d).surplusWater).toBeCloseTo(0, 9)
+    expect(s.drainageWater).toBeGreaterThan(0)
+    expect(s.diagnoses.map((x) => x.kind)).not.toContain('waterlogged-base')
+    expect(totalWater(s)).toBeCloseTo(s.ledger.input - s.ledger.lost, 6)
+    expect(s.events.at(-1)).toMatchObject({ kind: 'environment', data: { metric: 'drained', value: surplusWater } })
+    const { length } = s.events
+    applyEcoAction(s, d, { type: 'drain' })
+    expect(s.events).toHaveLength(length)
+  })
+
   it('un suelo seco recupera por capilaridad el agua del drenaje', () => {
     const d = design([], { ventilation: 0 })
     const full = createEcoState(d)

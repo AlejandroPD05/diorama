@@ -34,6 +34,9 @@ function Watering() {
   const dose = useEditor((s) => (s.aim ? s.dose.spot : s.dose.all))
   const aiming = useEditor((s) => s.tool.kind === 'water')
   const ground = useStudio((s) => s.design.substrate.length > 0)
+  const act = useStudio((s) => s.act)
+  /** Mililitros que rebasan la capa de drenaje. Por debajo de uno no hay nada que sacar. */
+  const spare = useStudio((s) => s.snapshot.summary.surplusWater * 1000)
   const saturated = useStudio((s) => s.snapshot.diagnoses.some((d) => d.kind === 'waterlogged-base' || d.kind === 'waterlogging'))
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -48,6 +51,10 @@ function Watering() {
       <button type="button" disabled={!ground} aria-pressed={aiming} data-catalog="water" onClick={() => setTool({ kind: aiming ? 'select' : 'water' })} title="Riega solo donde pulses sobre el terreno"
         className={`h-10 rounded-md border font-medium disabled:opacity-45 ${aiming ? 'border-ink bg-ink text-paper' : 'border-line hover:border-muted'}`}>
         Elegir dónde
+      </button>
+      <button type="button" aria-disabled={spare < 1} onClick={() => spare >= 1 && act({ type: 'drain' })} title="Saca el agua que sobra en el fondo"
+        className="col-span-2 h-10 rounded-md border border-line font-medium hover:border-muted active:translate-y-px aria-disabled:opacity-45 aria-disabled:hover:border-line aria-disabled:active:translate-y-0">
+        {spare < 1 ? 'No sobra agua en el fondo' : `Retirar ${milliliters(spare)} que sobran`}
       </button>
       <p role="status" className={saturated ? 'col-span-2 text-[15px] text-clay' : 'sr-only'}>{saturated ? 'El suelo no admite más agua: lo que riegues encharcará las raíces.' : ''}</p>
     </div>

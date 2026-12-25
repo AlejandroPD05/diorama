@@ -181,6 +181,8 @@ export interface EcoSummary {
   fauna: Record<FaunaId, number>
   /** Total de agua dentro del sistema (L). */
   totalWater: number
+  /** Agua del fondo que rebasa la capa de drenaje (L). */
+  surplusWater: number
 }
 
 export type AdjustableMetric = 'soil' | 'nutrients'
@@ -189,6 +191,8 @@ export type EcoAction =
   /** Riego: en un punto con radio, o uniforme si no se indica posición. */
   | { type: 'water'; liters: number; x?: number; z?: number; radius?: number }
   | { type: 'fertilize'; units: number }
+  /** Saca del fondo el agua que ya no cabe en la capa de drenaje, como con una jeringa. */
+  | { type: 'drain' }
   /** Suelta fauna, repartida por donde mejor puede vivir. */
   | { type: 'introduce'; fauna: FaunaId; count: number }
   /** Fija una magnitud de golpe; después evoluciona por su cuenta. */

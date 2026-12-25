@@ -1,7 +1,7 @@
 {
   "name": "diorama-web",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "DIORAMA STUDIO — simulador 3D de ecosistemas vivos en miniatura",
   "engines": {
@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:e2e:firefox": "playwright test --config playwright.firefox.config.ts"
+    "test:e2e:firefox": "playwright test --config playwright.firefox.config.ts",
+    "test:e2e:webkit": "playwright test --config playwright.webkit.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/alegreya": "^5.3.1",

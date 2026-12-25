@@ -1,7 +1,7 @@
 # DIORAMA — Estado de ejecución
 
-- **Etapa actual:** 10 — ampliaciones tras la 1.0.0 (tabla en MASTER_TASKS). Terminada: versión 1.1.0.
-- **Último bloque completado:** E10-12 — revisión independiente, correcciones y publicación.
+- **Etapa actual:** 11 — problemas conocidos (tabla en MASTER_TASKS). Terminada: versión 1.2.0.
+- **Último bloque completado:** E11 — charcas sin hueco, retirada del agua sobrante, fondo de la bienvenida y WebKit.
 - **Tarea en curso:** ninguna.
 - **Próxima tarea:** ninguna pendiente. Lo que queda sin verificar exige aparatos o personas: ver TEST_REPORT.
 
@@ -11,13 +11,12 @@ Entradas: `src/app/App.tsx`, `src/graphics/DioramaScene.tsx`, `src/ecology/index
 
 ## Pruebas ejecutadas
 
-278 unitarias, 63 de interacción en Chromium y el recorrido de aceptación en Firefox, superadas; tipos, lint, compilación y uso sin conexión sin errores. Detalle en TEST_REPORT.md.
+298 unitarias, 65 de interacción en Chromium y el recorrido de aceptación en Firefox y en WebKit, superadas; tipos, lint, compilación y uso sin conexión sin errores. Detalle en TEST_REPORT.md.
 
 ## Errores conocidos
 
 - Aviso de consola `THREE.Clock … deprecated`: lo emite React Three Fiber 9.8; no hay versión que lo evite con Three 0.187.
-- El agua que supera la capa de drenaje se acumula: se avisa, pero solo sale abriendo la tapa (D43).
-- Mover una charca con el ratón deja su hueco anterior en el terreno (D22).
+- Si se edita código con el servidor de desarrollo abierto, las pruebas que importan módulos cargan una segunda copia y fallan: hay que reiniciarlo.
 - En Firefox la primera carga tarda unos 13 s en desarrollo.
 
 ## Bloqueos y decisiones pendientes

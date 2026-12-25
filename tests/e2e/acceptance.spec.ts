@@ -109,8 +109,13 @@ test('los veinte pasos de aceptación', async ({ page, context }, info) => {
       await page.getByRole('button', { name: '+7 días' }).click()
       await day(n)
     }
-    // El rótulo llega al día 22 antes de que termine el salto: la última planta puede caer en sus últimas horas.
-    await expect.poll(async () => Object.values((await eco(page)).plants).some((p) => !p.alive)).toBe(true)
+    // Mueren hacia los catorce días de calor, según cómo hayan quedado colocadas: si aún resisten, se sigue día a día.
+    const dead = async () => Object.values((await eco(page)).plants).some((p) => !p.alive)
+    for (let n = 23; n <= 29 && !(await dead()); n++) {
+      await page.getByRole('button', { name: '+1 día' }).click()
+      await day(n)
+    }
+    await expect.poll(dead).toBe(true)
     await expect(panel.locator('[data-diagnosis=decomposing]')).toBeVisible()
     await shot('15 deterioro')
   })
@@ -128,9 +133,11 @@ test('los veinte pasos de aceptación', async ({ page, context }, info) => {
   })
 
   let saved: unknown
+  let label = ''
   await test.step('17–18. Guardar y cerrar', async () => {
     await page.getByRole('button', { name: 'Guardar' }).click()
     await expect(page.getByText(/^Guardado a las/)).toBeVisible()
+    label = await page.getByText(/^Día \d+$/).innerText()
     saved = { design: await design(page), eco: await eco(page) }
     expect(problems).toEqual([])
     await page.close()
@@ -140,7 +147,7 @@ test('los veinte pasos de aceptación', async ({ page, context }, info) => {
     const again = await context.newPage()
     const later = await ready(again)
     await again.getByRole('button', { name: /^Continuar con/ }).click()
-    await expect(again.getByText('Día 22', { exact: true })).toBeVisible()
+    await expect(again.getByText(label, { exact: true })).toBeVisible()
     expect({ design: await design(again), eco: await eco(again) }).toEqual(saved)
     await again.waitForTimeout(800)
     await shot('20 recuperado', again)

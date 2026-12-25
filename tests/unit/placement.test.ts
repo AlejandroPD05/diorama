@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { CATALOG, matches, traitsOf } from '@/domain/catalog'
 import { isInside } from '@/domain/containers'
 import { createDemoDesign, DEMO_PLANT_SIZE } from '@/domain/demo'
-import { changeContainer, digPond, findFreeSpot, MAX_PONDS, maxRelief, minRelief, placementProblem } from '@/domain/placement'
+import { changeContainer, findFreeSpot, MAX_PONDS, maxRelief, placementProblem } from '@/domain/placement'
 import { SPECIES } from '@/domain/species'
-import { createTerrain, sculptTerrain, substrateThickness, surfaceHeight } from '@/domain/terrain'
-import type { ContainerKind, DioramaElement, PlantSpeciesId, WaterElement } from '@/domain/types'
+import { createTerrain, sculptTerrain, substrateThickness } from '@/domain/terrain'
+import type { ContainerKind, DioramaElement, PlantSpeciesId } from '@/domain/types'
 import { design, plant, pond, rock } from './ecology/helpers'
 
 const growth = { size: DEMO_PLANT_SIZE, spread: 0 }
@@ -65,15 +65,6 @@ describe('colocación', () => {
     expect(placementProblem(d, spot)).toBeNull()
     expect(Math.hypot(spot.x, spot.z)).toBeLessThan(0.8)
     expect(findFreeSpot(d, rock('n', 0, 0, 6))).toBeNull()
-  })
-
-  it('excavar una charca crea hondura sin perforar la base y es estable', () => {
-    const d = design()
-    const p = pond('p', 0.3, 0.2, 0.4) as WaterElement
-    const dug = { ...d, terrain: digPond(d, p) }
-    expect(surfaceHeight(dug, 0.3, 0.2)).toBeLessThan(surfaceHeight(dug, 0.75, 0.2) - 0.1)
-    expect(Math.min(...dug.terrain.heights)).toBeGreaterThanOrEqual(minRelief(d))
-    expect(digPond(dug, p)).toBe(dug.terrain)
   })
 })
 

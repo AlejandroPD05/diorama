@@ -23,7 +23,7 @@
 | D19 | Deshacer actúa sobre el diseño, no sobre el tiempo ni el ambiente | Recuperar una planta no debe rebobinar el ecosistema ni mover la calefacción. La planta vuelve con el tamaño y la salud que tenía |
 | D20 | Las colisiones usan el macizo de cada pieza, no su copa | Las copas se entrecruzan en la naturaleza; de su competencia se ocupa el motor. Entre piedra, madera y orilla se admite apoyo parcial |
 | D21 | Solo se arrastra lo ya seleccionado | El botón izquierdo también orbita: así girar la vista sobre las plantas nunca las mueve |
-| D22 | Colocar una charca excava el terreno | Sin hueco el agua sería una película. Moverla deja el hueco anterior, que se corrige con el relieve o deshaciendo |
+| D22 | Colocar una charca excava el terreno | Sin hueco el agua sería una película. Al moverla, encogerla o quitarla, el terreno recupera lo excavado (D79) |
 | D23 | Miniaturas generadas de los modelos reales (`npm run thumbnails`) y guardadas en el repositorio | Representan lo que se coloca y no cuestan GPU al abrir |
 | D24 | Cambiar de recipiente estira relieve y posiciones, y lo que choca se recoloca o se reduce | Conserva la composición; lo que no quepa se avisa y se recupera al deshacer |
 | D25 | Proyectos en `localStorage`, uno por clave | Es síncrono: se puede guardar en el instante de cerrar la página, cosa que IndexedDB no garantiza. Un proyecto ocupa entre 90 y 135 kB según su historial; con 135 kB cabrían unos 35 (estimado a partir de la cuota medida) |
@@ -44,7 +44,7 @@
 | D40 | En 30 días cada punto resume 24 h contadas desde ahora, no un día natural | El primer y el último día natural están a medias y dibujaban una caída falsa |
 | D41 | Una sola lectura para las seis gráficas, en su cabecera, en lugar de etiquetas flotantes | Funciona igual con ratón, teclado y pantalla táctil, y no tapa las líneas |
 | D42 | Las plantas muertas cuentan como salud cero mientras quedan restos | La media de las vivas subiría al morir las enfermas |
-| D43 | El exceso de riego se avisa, pero no hay desagüe | Un recipiente cerrado no lo tiene: el agua sale abriendo la tapa |
+| D43 | El exceso de riego se avisa, pero no hay desagüe | Un recipiente cerrado no lo tiene: el agua sale abriendo la tapa o retirándola a mano (D80) |
 | D44 | El modo es del proyecto y se puede cambiar en cualquier momento | Se diseña sin prisa, se vive y se experimenta con el mismo terrario |
 | D45 | En el modo creativo el tiempo no corre y la luz la elige el usuario | Es la diferencia que permite construir sin objetivos: nada se seca. La hora elegida no afecta al ecosistema |
 | D46 | En el modo creativo se elige el porte de las plantas, y se puede deshacer | Diseñar con ejemplares adultos exigía esperar semanas simuladas |
@@ -80,3 +80,6 @@
 | D76 | El proyecto guarda la fauna y los tamaños de su primer día (`start`, opcional) | Reiniciar una demostración la dejaba sin animales. En proyectos anteriores no se inventa: se avisa de que vuelven sin fauna |
 | D77 | Una lectura o un ajuste ilegibles se descartan al abrir | Un año mal escrito dejaba sin abrir un terrario entero |
 | D78 | El ajuste calculado caduca si cambian las lecturas, la sala o el terrario | Aplicarlo después de seguir su propio consejo corregía dos veces |
+| D79 | Cada charca guarda lo que se excavó para ella, celda a celda (`dug`, opcional) | Una sola cifra no bastaba: el fondo recorta, las charcas se pisan y el pincel rellena, y al quitarla quedaba un montículo. Así el terreno vuelve a ser exactamente el que era. En proyectos anteriores se supone un vaso hasta la orilla |
+| D80 | El agua que no cabe en el drenaje se retira a mano | Es lo que se hace en un terrario real, con una jeringa. Solo se saca lo que sobra, cuenta como pérdida en el balance y queda en el historial. Nada la retira solo |
+| D81 | WebKit se prueba con el recorrido de aceptación, como Firefox | Es el motor de Safari, aunque no sustituye a un iPhone ni a un Mac: cambian la tarjeta y los gestos |

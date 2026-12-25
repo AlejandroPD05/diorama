@@ -6,7 +6,7 @@ import { fbm2 } from '@/core/math'
 import { adjust } from './adjust'
 import { updateBalance } from './balance'
 import { exchangeVapor, initializeTemperatures, saturationPressure, updateHumidity, updateTemperatures, vaporCapacity } from './climate'
-import { meanSaturation, recordCondensation, recordEnvironment, recordFauna, recordFertilizer, recordWatering } from './events'
+import { meanSaturation, recordCondensation, recordEnvironment, recordFauna, recordDrainage, recordFertilizer, recordWatering } from './events'
 import { updateDiagnoses } from './diagnosis'
 import { faunaCount, introduceFauna, noteFauna, updateFauna } from './fauna'
 import { updateFungi } from './fungi'
@@ -111,7 +111,7 @@ export function stepEcosystem(state: EcoState, design: DioramaDesign): void {
   moveSoilWater(state, grid)
   updateHumidity(state, grid, env)
 
-  updatePlants(state, grid)
+  const deaths = updatePlants(state, grid)
   decompose(state, grid)
   updateFungi(state, grid)
   updateFauna(state, grid)
@@ -125,13 +125,16 @@ export function stepEcosystem(state: EcoState, design: DioramaDesign): void {
     // Con la humedad sostenida desde fuera el equilibrio no es del ecosistema.
     if (env.heldHumidity === null) updateBalance(state)
     else state.balance.hours = 0
-  }
+    // Quien pausa tras una muerte debe encontrarla ya en los diagnósticos.
+  } else if (deaths > 0) updateDiagnoses(state, grid, env)
 }
 
 export function advanceEcosystem(state: EcoState, design: DioramaDesign, minutes: number): void {
   const steps = Math.floor(minutes / STEP_MINUTES)
   for (let i = 0; i < steps; i++) stepEcosystem(state, design)
 }
+
+const surplus = (state: EcoState, grid: Grid): number => Math.max(0, state.drainageWater - grid.drainageCapacity)
 
 export function applyEcoAction(state: EcoState, design: DioramaDesign, action: EcoAction): void {
   const grid = gridFor(design)
@@ -141,6 +144,11 @@ export function applyEcoAction(state: EcoState, design: DioramaDesign, action: E
   } else if (action.type === 'introduce') {
     const count = introduceFauna(state, grid, action.fauna, action.count)
     if (count > 0) recordFauna(state, action.fauna, 'introduced', count)
+  } else if (action.type === 'drain') {
+    const liters = surplus(state, grid)
+    state.drainageWater = Math.min(state.drainageWater, grid.drainageCapacity)
+    state.ledger.lost += liters
+    if (liters > 0) recordDrainage(state, liters)
   } else if (action.type !== 'fertilize') adjust(state, design, action)
   else if (Number.isFinite(action.units) && action.units > 0) {
     const share = action.units / grid.active.length
@@ -293,6 +301,7 @@ export function summarize(state: EcoState, design: DioramaDesign): EcoSummary {
     condensation: state.condensation,
     fauna: { springtails: faunaCount(state, 'springtails'), isopods: faunaCount(state, 'isopods') },
     totalWater: totalWater(state),
+    surplusWater: surplus(state, grid),
   }
 }
 

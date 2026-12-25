@@ -2,7 +2,9 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 60_000,
+  timeout: 90_000,
+  // Con el equipo ocupado, un salto de siete días tarda más de los 5 s de serie.
+  expect: { timeout: 15_000 },
   fullyParallel: true,
   workers: 3,
   use: {

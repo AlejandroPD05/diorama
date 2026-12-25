@@ -1,13 +1,14 @@
 # DIORAMA — Informe de pruebas
 
-Última ejecución: 2026-12-25, versión 1.1.0. Windows 11, RTX 3060, Chromium y Firefox de Playwright con GPU.
+Última ejecución: 2026-12-25, versión 1.2.0. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
 
 | Comprobación | Resultado |
 | --- | --- |
 | `npm run typecheck` y `npm run lint` | Sin errores |
-| `npm test` | 278 de 278 (33 archivos, 1 min en dos mitades simultáneas) |
-| `npm run test:e2e` | 63 de 63 (2,1 min) |
-| `npm run test:e2e:firefox` | 1 de 1: el recorrido de aceptación completo (44 s) |
+| `npm test` | 298 de 298 (34 archivos, 1 min en dos mitades simultáneas) |
+| `npm run test:e2e` | 65 de 65 |
+| `npm run test:e2e:firefox` | 1 de 1: el recorrido de aceptación completo |
+| `npm run test:e2e:webkit` | 1 de 1: el mismo recorrido, sin errores de consola |
 | `npm run build` | Correcto: interfaz 179 kB gzip, escena 337 kB gzip y tres workers |
 | `node scripts/offline.mjs` | Funciona con el servidor devolviendo 503 y con el servidor apagado; el manifiesto es instalable |
 
@@ -138,10 +139,19 @@ Tres revisores (datos, edición, interfaz) y un verificador señalaron 18 candid
 - Con prueba automática: deshacer y depósitos, elemento fuera del recipiente, cámara bloqueada, tirador de tamaño, excavación de charcas, terreno sin sustrato, arrastre sin movimiento, elementos tapados, lista del inicio, renombrar un archivo dañado, flechas dentro del diálogo, Ctrl+S mientras se escribe, foco inicial, cierre accidental del diálogo foco tras cancelar y filtro que ocultaba los musgos.
 - Las pruebas de la cámara, el tirador y los elementos tapados se ejecutaron también sin la corrección, y fallan.
 
+## Problemas conocidos resueltos en la 1.2.0
+
+- **Charcas:** `ponds.test.ts` comprueba que el terreno vuelve a ser exactamente el que era al quitar las charcas, con cinco grosores de sustrato y charcas que se pisan; que un hueco rellenado con el pincel no deja montículo; que una charca lejana no se toca; y que los proyectos antiguos, los de sustrato muy fino y los que traen el dato dañado se abren. `editor.test.ts` cubre mover, encoger y quitar, y `editor.spec.ts` lo repite arrastrando con el ratón.
+- **Agua sobrante:** `water.test.ts` comprueba que solo sale lo que sobra, que el balance cuadra y que sin sobrante no se apunta nada. `studio.spec.ts` lo hace con el botón y lo busca en el historial.
+- **Bienvenida:** capturas con el contraste local multiplicado por doce, antes y después.
+- La batería completa encontró dos fallos más, corregidos y con prueba propia: quitar cualquier elemento ahondaba la charca de la demostración (de este mismo bloque), y una muerte tardaba hasta una hora simulada en llegar a los diagnósticos (anterior; lo destapó WebKit).
+- Una revisión independiente encontró diez defectos antes de publicar. Uno era grave: con sustrato muy fino, el proyecto se guardaba con un dato que impedía abrirlo. Nueve están corregidos; seis de ellos eran del relleno de charcas, que se rehízo. Queda sin tocar que dos charcas muy juntas se fundan en una, como en versiones anteriores.
+- El texto de la bienvenida se revisó en capturas a 768×1024, 844×390 y 1440×900.
+
 ## Sin verificar
 
 - Un dispositivo táctil real: los toques están emulados. Recorrer las gráficas con el dedo.
 - La aplicación con un lector de pantalla.
-- Otras tarjetas, gráficos integrados, móviles y Safari. En Firefox, solo el recorrido de aceptación.
+- Otras tarjetas, gráficos integrados, móviles y Safari en un aparato de Apple. En Firefox y en WebKit, solo el recorrido de aceptación.
 - La exactitud del modelo frente a un terrario real: sus parámetros son verosímiles, no medidos. La calibración se ha probado con lecturas simuladas, no con un termohigrómetro.
 - El sonido ambiental, escuchado por una persona.

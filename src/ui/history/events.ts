@@ -67,6 +67,7 @@ export function describeEvent(e: EcoEvent, plants: readonly PlantState[]): { tit
     }
     case 'environment': {
       if (e.data.metric === 'fertilizer') return { title: 'Abono', detail: `La fertilidad queda al ${percent(n('value'))}.` }
+      if (e.data.metric === 'drained') return { title: `Se retiran ${milliliters(n('value') * 1000)} de agua`, detail: 'Era lo que sobraba en el fondo.' }
       const text = ENVIRONMENT[String(e.data.metric)]
       const level = e.data.level === 'low' || e.data.level === 'high' ? e.data.level : 'normal'
       if (!text) return { title: 'Cambio ambiental', detail: decimal(n('value')) }

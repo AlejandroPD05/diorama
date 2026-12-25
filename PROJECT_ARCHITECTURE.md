@@ -42,7 +42,7 @@ Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agu
 
 ## Editor
 
-- `domain/catalog.ts`: qué se puede colocar. `domain/extent.ts`: envolventes y macizos. `domain/placement.ts`: validación, hueco libre, excavación de charcas y cambio de recipiente. Todo puro y probado sin navegador.
+- `domain/catalog.ts`: qué se puede colocar. `domain/extent.ts`: envolventes y macizos. `domain/placement.ts`: validación, hueco libre y cambio de recipiente. `domain/ponds.ts`: excavación y relleno de charcas. Todo puro y probado sin navegador.
 - `state/editor.ts`: herramienta activa, selección y borrador (`draft`, el elemento en vilo). Toda edición del usuario pasa por `useStudio.edit`, que la registra en `state/history.ts`. `setDesign` no deja rastro en el historial.
 - Cada paso del historial guarda también su efecto sobre los depósitos (`ecology/effect.ts`): deshacer lo resta y rehacer lo suma, haya pasado o no el tiempo.
 - Los cambios continuos comparten clave (`gesto:n` en arrastres) y se deshacen de una vez.

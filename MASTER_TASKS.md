@@ -136,3 +136,14 @@ Pedidas por el usuario: publicar, hacer todas las ampliaciones mencionadas en el
 | E10-10 | Sonido ambiental opcional ligado al ecosistema | P3 | E4 | VALIDADA | Apagado por defecto; cambia con la hora, el agua y la fauna |
 | E10-11 | Compartir un terrario con un enlace | P2 | E10-2 | VALIDADA | El enlace reproduce el diseño en otro navegador |
 | E10-12 | Revisión independiente y correcciones | P1 | Todas | VALIDADA | Hallazgos corregidos con prueba o descartados con motivo |
+
+## Etapa 11 — Problemas conocidos
+
+Los que quedaban anotados y no exigen aparatos ni personas.
+
+| ID | Tarea | Prio. | Depende de | Estado | Criterio de aceptación |
+| --- | --- | --- | --- | --- | --- |
+| E11-1 | Mover o quitar una charca sin dejar hueco | P2 | E3 | VALIDADA | El terreno vuelve a ser el que era, también al cambiar de recipiente y en proyectos anteriores |
+| E11-2 | Retirar el agua sobrante del drenaje | P2 | E4 | VALIDADA | Solo sale lo que sobra, el balance cuadra y queda en el historial |
+| E11-3 | Fondo de la bienvenida sin rayas | P3 | E2 | VALIDADA | No se aprecian aristas ni escalones |
+| E11-4 | Recorrido de aceptación en WebKit | P2 | E9-1 | VALIDADA | Los veinte pasos, sin errores de consola |

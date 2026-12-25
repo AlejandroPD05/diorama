@@ -173,6 +173,10 @@ export function recordFauna(state: EcoState, fauna: FaunaId, stage: 'introduced'
   pushEvent(state, 'fauna', { fauna, stage, count, ...(cause ? { cause } : {}) })
 }
 
+export function recordDrainage(state: EcoState, liters: number): void {
+  pushEvent(state, 'environment', { metric: 'drained', level: 'normal', value: liters, threshold: 0 })
+}
+
 export function recordFertilizer(state: EcoState, units: number, value: number): void {
   pushEvent(state, 'environment', { metric: 'fertilizer', level: 'normal', units, value, threshold: 1 })
 }

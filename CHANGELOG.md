@@ -1,5 +1,16 @@
 # DIORAMA — Registro de cambios
 
+## 1.2.0 — Problemas conocidos (2026-12-25)
+
+### Añadido
+- Retirar el agua que no cabe en la capa de drenaje, con un botón bajo el riego que dice cuánta sobra. Queda anotado en el historial.
+- El recorrido de aceptación también se prueba en WebKit, el motor de Safari.
+
+### Corregido
+- Mover, encoger o quitar una charca dejaba su hueco en el terreno. Al cambiar de recipiente también se quedaba uno.
+- Una planta que moría justo antes de pausar salía como muerta en Vegetación, pero no en Diagnósticos.
+- En la bienvenida se veían rayas verticales donde el fondo se funde con la escena.
+
 ## 1.1.0 — Ampliaciones (2026-12-25)
 
 ### Añadido

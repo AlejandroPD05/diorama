@@ -1,9 +1,10 @@
 import { clamp } from '@/core/math'
 import { CONTAINERS, footprintHalfExtent, interiorRadiusAt, isInside } from './containers'
 import { coreOf, elementBounds, type PlantGrowth } from './extent'
+import { digPond, fillPonds } from './ponds'
 import { SPECIES } from './species'
-import { reliefAt, sculptTerrain, substrateThickness, surfaceHeight } from './terrain'
-import { isPlant, type ContainerKind, type DioramaDesign, type DioramaElement, type Terrain, type WaterElement } from './types'
+import { minRelief, reliefAt, substrateThickness, surfaceHeight } from './terrain'
+import { isPlant, type ContainerKind, type DioramaDesign, type DioramaElement } from './types'
 
 /** El sombreado del suelo admite hasta cuatro orillas; más charcas tampoco caben con holgura. */
 export const MAX_PONDS = 4
@@ -106,24 +107,8 @@ export function findFreeSpot(design: DioramaDesign, element: DioramaElement, gro
   }
 }
 
-/** Excava el vaso de una charca hasta que tenga hondura suficiente. Si ya la tiene, no toca el relieve. */
-export function digPond(design: DioramaDesign, pond: WaterElement): Terrain {
-  let rim = Infinity
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2
-    rim = Math.min(rim, reliefAt(design.terrain, pond.x + Math.cos(a) * pond.scale, pond.z + Math.sin(a) * pond.scale))
-  }
-  const depth = rim - reliefAt(design.terrain, pond.x, pond.z)
-  // Con poco sustrato no se puede ahondar más: insistir solo rebajaría la orilla.
-  const wanted = Math.min(0.1 + 0.32 * pond.scale, rim - minRelief(design))
-  if (depth >= wanted * 0.8) return design.terrain
-  return sculptTerrain(design.terrain, pond.x, pond.z, pond.scale * 1.35, depth - wanted, minRelief(design), Infinity)
-}
-
 /** ¿Hay suelo que modelar, plantar o excavar? */
 export const hasGround = (design: Pick<DioramaDesign, 'substrate'>) => substrateThickness(design.substrate) >= MIN_ROOTING
-/** Relieve más bajo permitido: deja siempre una pizca de sustrato sobre la base. */
-export const minRelief = (design: Pick<DioramaDesign, 'substrate'>) => 0.06 - substrateThickness(design.substrate)
 /** Relieve más alto permitido: reserva aire para que las plantas quepan. */
 export const maxRelief = (design: Pick<DioramaDesign, 'substrate' | 'container'>) =>
   Math.max(minRelief(design) + 0.1, CONTAINERS[design.container].height * 0.62 - substrateThickness(design.substrate))
@@ -162,15 +147,16 @@ export function changeContainer(design: DioramaDesign, container: ContainerKind,
   // Sin sustrato el relieve aún no se ve; se conserva para cuando llegue la primera capa.
   const low = y > 0 ? minRelief({ substrate }) : -Infinity
   const high = maxRelief({ substrate, container })
-  const heights = design.terrain.heights.map((_, i) =>
-    clamp(reliefAt(design.terrain, (((i % size) * step - halfExtent) * ox) / nx, ((Math.floor(i / size) * step - halfExtent) * oz) / nz), low, high))
+  // Cada charca vuelve a excavar en su sitio nuevo: se traslada el terreno sin sus vasos.
+  const bare = fillPonds(design)
+  const heights = bare.heights.map((_, i) =>
+    clamp(reliefAt(bare, (((i % size) * step - halfExtent) * ox) / nx, ((Math.floor(i / size) * step - halfExtent) * oz) / nz), low, high))
 
   let next: DioramaDesign = { ...design, container, substrate, terrain: { size, halfExtent, heights }, elements: [] }
   const dropped: DioramaElement[] = []
-  const placed = new Map<string, DioramaElement>()
   // Primero lo voluminoso: lo pequeño encuentra hueco después.
   for (const e of design.elements.toSorted((a, b) => BULK[a.category] - BULK[b.category] || b.scale - a.scale)) {
-    const moved = { ...e, x: (e.x * nx) / ox, z: (e.z * nz) / oz }
+    const moved = { ...e, x: (e.x * nx) / ox, z: (e.z * nz) / oz, ...(e.category === 'water' ? { dug: {} } : {}) } as DioramaElement
     let spot: DioramaElement | null = null
     for (const shrink of [1, 0.8, 0.6]) {
       spot = findFreeSpot(next, { ...moved, scale: e.scale * shrink }, growthOf(e.id))
@@ -180,9 +166,8 @@ export function changeContainer(design: DioramaDesign, container: ContainerKind,
       dropped.push(e)
       continue
     }
-    placed.set(e.id, spot)
-    next = { ...next, elements: [...next.elements, spot] }
-    if (spot.category === 'water') next = { ...next, terrain: digPond(next, spot) }
+    next = digPond({ ...next, elements: [...next.elements, spot] }, spot.id)
   }
+  const placed = new Map(next.elements.map((e) => [e.id, e]))
   return { design: { ...next, elements: design.elements.flatMap((e) => placed.get(e.id) ?? []) }, dropped }
 }
