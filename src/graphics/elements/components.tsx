@@ -10,6 +10,7 @@ import { FungiSystem } from './ground/FungiSystem'
 import { LitterSystem } from './ground/LitterSystem'
 import { HardscapeSystem } from './hardscape/HardscapeSystem'
 import { VegetationSystem } from './plants/VegetationSystem'
+import { pace } from '../pace/signal'
 
 type GroupEvents = Pick<ThreeElements['group'], 'onClick' | 'onPointerDown' | 'onPointerUp' | 'onPointerMove' | 'onPointerOver' | 'onPointerOut' | 'onDoubleClick' | 'onContextMenu'>
 
@@ -41,6 +42,7 @@ class Warmup {
     }
     this.done = [...this.pending].every((m) => isReady(gl, m))
     group.visible = this.done
+    if (this.done) pace.repaint = true
   }
 }
 

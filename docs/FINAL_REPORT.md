@@ -1,4 +1,4 @@
-# DIORAMA 1.3.1 — Informe final
+# DIORAMA 1.4.0 — Informe final
 
 2026-12-25. Lo que sigue está implementado y comprobado salvo donde se dice lo contrario.
 
@@ -22,7 +22,7 @@
 - Los veinte pasos de aceptación, automatizados con la interfaz real en Chromium, Firefox y WebKit.
 - Los quince requisitos de prueba de §16, cada uno con su prueba automática. La lista está en [TEST_REPORT.md](../TEST_REPORT.md).
 - 165 fotogramas por segundo a 1920×950 en una RTX 3060 con pantalla de 164 Hz, también a 100×, y memoria de GPU estable.
-- Sin tarjeta gráfica avisa de la causa y pasa a una calidad ligera: la página responde a 54–60 por segundo en reposo acercar y desplazar va a unas 50 y girar, a unas 10.
+- Sin tarjeta gráfica avisa de la causa y pasa a una calidad ligera: la página responde a 60 por segundo en reposo, girar da unas 40 imágenes nuevas por segundo y acercar, 30–35.
 
 **Sin verificar:** móviles y tabletas reales, Safari en un Mac o un iPhone, lectores de pantalla, gráficos integrados y la exactitud del modelo frente a un terrario real. El sonido se ha medido, no escuchado.
 
@@ -38,7 +38,7 @@ Luz y sombra por zonas, temperatura, ciclo del agua cerrado (sustrato, drenaje, 
 
 | Prueba | Resultado |
 | --- | --- |
-| Unitarias | 312 de 312 |
+| Unitarias | 320 de 320 |
 | Interacción en Chromium | 69 de 69 |
 | Aceptación en Firefox y en WebKit | 1 de 1 en cada uno |
 | Tipos, lint y compilación | sin errores |

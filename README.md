@@ -4,7 +4,7 @@ Simulador 3D de ecosistemas en miniatura: un bosque o un desierto bajo cristal q
 
 **[Abrir DIORAMA](https://alejandropd05.github.io/diorama/)**
 
-Versión 1.3.1. Funciona sin conexión tras la primera visita y se puede instalar. Qué hace, qué se ha comprobado y qué no: [informe final](docs/FINAL_REPORT.md).
+Versión 1.4.0. Funciona sin conexión tras la primera visita y se puede instalar. Qué hace, qué se ha comprobado y qué no: [informe final](docs/FINAL_REPORT.md).
 
 ```bash
 npm install

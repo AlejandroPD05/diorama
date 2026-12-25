@@ -9,9 +9,11 @@ import { stage, STUDIO_GLSL, studio } from '../shared/studio'
 export type BackdropTheme = 'light' | 'dark'
 
 const TABLE_RADIUS = 11
+/** Parte de la mesa que se guarda en una textura; más allá solo se ve el fondo. */
+export const TABLE_BAKE_REACH = 9
 
 /** Fondo de ciclorama: el mismo cálculo colorea la bóveda y el borde de la mesa, y así no hay costura. */
-const CYCLORAMA_GLSL = /* glsl */ `
+export const CYCLORAMA_GLSL = /* glsl */ `
 uniform float uDark;
 vec3 cyclorama(vec3 d, vec2 screen) {
   vec3 lightTone = mix(vec3(0.90, 0.835, 0.745), vec3(0.99, 0.955, 0.895), smoothstep(-0.35, 0.55, d.y));
@@ -77,6 +79,14 @@ float tableShadow(sampler2DShadow map, vec2 size, float strength, float bias, fl
 #endif
 `
 
+/** Funde la mesa con el fondo a lo lejos y le pone la viñeta. */
+export const TABLE_EDGE_GLSL = /* glsl */ `
+  float fadeR = smoothstep(3.0, 9.0, length(vTablePos.xz));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, cyclorama(normalize(vTablePos - cameraPosition), vTableClip.xy / vTableClip.w), fadeR);
+  gl_FragColor.rgb *= mix(1.0 - 0.3 * smoothstep(0.45, 1.3, length(vTableClip.xy / vTableClip.w)), 1.0, fadeR);
+  gl_FragColor.a = 1.0 - smoothstep(8.0, 10.6, length(vTablePos.xz));
+`
+
 function createTableMaterial(): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: new Color(1, 1, 1), roughness: 0.62, metalness: 0, transparent: true })
   // La mesa es la que delata la dureza de la sombra: penumbra ancha propia, con muchas más muestras.
@@ -84,15 +94,16 @@ function createTableMaterial(): MeshStandardMaterial {
     /getShadow\( directionalShadowMap/g, 'tableShadow( directionalShadowMap')
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      uDark: stage.uDark, uFootprint: stage.uFootprint, uAmbient: studio.uAmbient,
+      uDark: stage.uDark, uFlatten: stage.uFlatten, uFootprint: stage.uFootprint, uAmbient: studio.uAmbient,
     })
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTablePos;\nvarying vec4 vTableClip;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvTablePos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTableClip = gl_Position;')
+    shader.vertexShader = `#define BAKE_REACH ${TABLE_BAKE_REACH.toFixed(1)}\n` + shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uFlatten;\nvarying vec3 vTablePos;\nvarying vec4 vTableClip;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvTablePos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTableClip = gl_Position;\nif (uFlatten > 0.5) gl_Position = vec4(vTablePos.xz * vec2(1.0, -1.0) / BAKE_REACH, 0.0, 1.0);')
     shader.fragmentShader = tableQuality() + shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vTablePos;
         varying vec4 vTableClip;
+        uniform float uFlatten;
         uniform vec4 uFootprint;
         uniform vec3 uAmbient;
         ${NOISE_GLSL}
@@ -130,10 +141,7 @@ function createTableMaterial(): MeshStandardMaterial {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + veins * 0.18, 0.3, 1.0);')
       .replace('#include <opaque_fragment>', /* glsl */ `
         #include <opaque_fragment>
-        float fadeR = smoothstep(3.0, 9.0, length(vTablePos.xz));
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, cyclorama(normalize(vTablePos - cameraPosition), vTableClip.xy / vTableClip.w), fadeR);
-        gl_FragColor.rgb *= mix(1.0 - 0.3 * smoothstep(0.45, 1.3, length(vTableClip.xy / vTableClip.w)), 1.0, fadeR);
-        gl_FragColor.a = 1.0 - smoothstep(8.0, 10.6, length(vTablePos.xz));`)
+        if (uFlatten < 0.5) {${TABLE_EDGE_GLSL}}`)
   }
   return m
 }
@@ -168,8 +176,8 @@ export function Backdrop({ theme }: BackdropProps) {
 
   return (
     <>
-      <mesh geometry={parts.skyGeometry} material={parts.skyMaterial} frustumCulled={false} renderOrder={-10} raycast={noRaycast} />
-      <mesh ref={table} geometry={parts.tableGeometry} material={parts.tableMaterial} receiveShadow raycast={noRaycast} />
+      <mesh name="sky" geometry={parts.skyGeometry} material={parts.skyMaterial} frustumCulled={false} renderOrder={-10} raycast={noRaycast} />
+      <mesh ref={table} name="table" geometry={parts.tableGeometry} material={parts.tableMaterial} receiveShadow raycast={noRaycast} />
     </>
   )
 }

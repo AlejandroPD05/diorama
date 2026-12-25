@@ -4,4 +4,6 @@ export const pace = {
   repaint: false,
   /** La cámara o el terrario se están moviendo: lo que pueda esperar, que espere. */
   moving: false,
+  /** Se está dibujando por trozos una imagen quieta: la luz no puede cambiar de un trozo al siguiente. */
+  exposing: false,
 }

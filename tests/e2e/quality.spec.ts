@@ -24,11 +24,17 @@ test('en ligera, la hora de la luz y la selección se dibujan con la cámara qui
   await slider.press('Home')
   expect(await drawn(page, 1)).toBeGreaterThan(0)
   await expect.poll(() => drawn(page, 1), { timeout: 15_000 }).toBe(0)
-  await page.evaluate(() => {
+  // Se cuenta en la misma visita a la página: la selección se dibuja en un momento.
+  const selected = await page.evaluate(async () => {
     const { useStudio, useEditor } = (window as unknown as { __diorama: { useStudio: { getState(): { design: { elements: { id: string }[] } } }; useEditor: { getState(): { select(id: string): void } } } }).__diorama
+    const { gl, scene } = (window as unknown as { __three: { get(): { gl: { info: { render: { frame: number } } }; scene: { getObjectByName(n: string): { children: unknown[] } | undefined } } } }).__three.get()
+    const before = gl.info.render.frame
     useEditor.getState().select(useStudio.getState().design.elements[0]!.id)
+    await new Promise((done) => setTimeout(done, 1000))
+    return { images: gl.info.render.frame - before, guides: scene.getObjectByName('editor-overlay')?.children.length ?? 0 }
   })
-  expect(await drawn(page, 1)).toBeGreaterThan(0)
+  expect(selected.images).toBeGreaterThan(0)
+  expect(selected.guides).toBeGreaterThan(0)
   expect(problems).toEqual([])
 })
 

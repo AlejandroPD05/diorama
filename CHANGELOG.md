@@ -1,5 +1,19 @@
 # DIORAMA — Registro de cambios
 
+## 1.4.0 — Fluido sin tarjeta gráfica (2026-12-25)
+
+### Cambiado
+- Con la aceleración por hardware desactivada, girar la vista pasa de 6–8 a unas 40 imágenes por segundo, y acercar o alejar, de 9–12 a 30–35. La respuesta al empezar a mover es de 20–35 ms.
+- Al soltar ya no se detiene la página medio segundo: la imagen definida se dibuja a trozos, con un único tirón de menos de 0,1 s.
+- Con la cámara quieta se preparan vistas alrededor del terrario. Justo después de un cambio, y hasta que están listas (2–3 s), girar es algo menos fluido.
+- Los reflejos del estudio se calculan una sola vez. Antes, cada cambio de luz sin tarjeta gráfica detenía la página unos 0,75 s.
+
+### Corregido
+- En calidad ligera las sombras podían quedarse con la luz de antes al cambiar la hora, la apariencia o la tapa.
+
+### Aclaración
+- Las cifras de fluidez al mover la vista de la 1.3.0 y la 1.3.1 contaban fotogramas de la página, no imágenes nuevas del terrario, y eran demasiado altas. Medido bien, en la 1.3.1 acercar iba a 9–12 por segundo y no a 50.
+
 ## 1.3.1 — Zoom nítido sin tarjeta gráfica (2026-12-25)
 
 ### Corregido

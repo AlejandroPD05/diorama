@@ -23,6 +23,8 @@ export const stage = {
   uFootprint: { value: new Vector4(1.6, 1.6, 1, 0) },
   /** 0 = tema claro, 1 = oscuro. */
   uDark: { value: 0 },
+  /** 1 = la mesa se dibuja vista desde arriba, para guardarla en una textura (`lighting/bakedTable`). */
+  uFlatten: { value: 0 },
 }
 
 export const STUDIO_GLSL = /* glsl */ `

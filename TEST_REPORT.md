@@ -1,15 +1,15 @@
 # DIORAMA — Informe de pruebas
 
-Última ejecución: 2026-12-25, versión 1.3.1. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
+Última ejecución: 2026-12-25, versión 1.4.0. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
 
 | Comprobación | Resultado |
 | --- | --- |
 | `npm run typecheck` y `npm run lint` | Sin errores |
-| `npm test` | 312 de 312 (36 archivos, 1 min en dos mitades simultáneas) |
+| `npm test` | 320 de 320 (36 archivos, 1 min en dos mitades simultáneas) |
 | `npm run test:e2e` | 69 de 69 |
 | `npm run test:e2e:firefox` | 1 de 1: el recorrido de aceptación completo |
 | `npm run test:e2e:webkit` | 1 de 1: el mismo recorrido, sin errores de consola |
-| `npm run build` | Correcto: interfaz 179 kB gzip, escena 337 kB gzip y tres workers |
+| `npm run build` | Correcto: interfaz 181 kB gzip, escena 347 kB gzip y tres workers |
 | `node scripts/offline.mjs` | Funciona con el servidor devolviendo 503 y con el servidor apagado; el manifiesto es instalable |
 
 ## Aceptación (§23)
@@ -149,7 +149,7 @@ Hasta la 1.2.0 solo se medía con la tarjeta gráfica y a 60 Hz. Con la acelerac
 | Sin ella, en reposo (respuesta de la página) | 1 por segundo | 54–60 por segundo |
 | Sin ella, al girar la cámara | 1 por segundo | 7–8 por segundo, a menor resolución |
 
-En la 1.3.1, sin tarjeta gráfica, a 1888×890 con el terrario desértico (la página, durante el gesto):
+En la 1.3.1, sin tarjeta gráfica, a 1888×890 con el terrario desértico. **Estas cifras, y la de girar de la tabla anterior, cuentan fotogramas de la página y no imágenes nuevas: son demasiado altas.** Las buenas están en el apartado siguiente.
 
 | | 1.3.0 | 1.3.1 |
 | --- | --- | --- |
@@ -162,6 +162,24 @@ Al soltar, definir la imagen detiene la página entre 0,5 y 0,8 s.
 - Página frenada a propósito a 15 por segundo: baja cinco escalones y pasa a ligera a los 16 s.
 - En ligera se ha comprobado colocar, el anillo del pincel, el cambio de apariencia, la tapa y la fotografía.
 - Sin comprobar: gráficos integrados reales. El ajuste automático está pensado para ellos, pero aquí solo hay una RTX 3060.
+
+## Fluidez sin tarjeta gráfica en la 1.4.0
+
+Imágenes nuevas del terrario por segundo, contadas al dibujarse en el lienzo. Brave con `--disable-gpu`, 1888×890, dos medidas o más por caso, versión compilada:
+
+| | 1.3.1 | 1.4.0 |
+| --- | --- | --- |
+| Girar, desierto | 6–8,5 (mediana 130–194 ms) | 38–39 (mediana 26 ms, p95 28–33, peor 49) |
+| Girar, bosque tropical | sin medir | 41–42 (mediana 24 ms, p95 25–31, peor 52) |
+| Acercar y alejar | 9–12 | 30–35 |
+| Girar a 100× | sin medir | 19 (mediana 48 ms, peor 125) |
+| Pausa al soltar | 0,5–0,8 s | un tirón de 70–86 ms; la imagen definida llega unos 2 s después |
+| Reposo, a 100× y en observación | sin medir | la página, a 60; peor fotograma, 65 ms |
+
+- Con tarjeta gráfica sigue a 160–165 por segundo, quieta, girando y a 100×.
+- Los reflejos sumados se compararon con los originales en las seis caras y los seis niveles: diferencia media de 0,0001 y máxima de 0,004.
+- Dos revisores y un verificador leyeron el código: 15 hallazgos, 13 reales (nueve defectos distintos) y 2 ya resueltos. Los nueve están corregidos. Comprobado en capturas: alejarse de un primer plano, girar durante el cambio de apariencia y cambiar el tamaño sin cambiar la proporción. Sin prueba propia: guía de colocación tardía, malla cambiada a mitad de una imagen, borde de la mesa sin guardar y luz constante mientras se dibuja.
+- Límites: al moverse la imagen es algo más blanda y el brillo rasante de la mesa oscura vuelve al parar; en giros bruscos justo después de un cambio se ven zonas estiradas hasta que llega la vista nueva.
 
 ## Problemas conocidos resueltos en la 1.2.0
 

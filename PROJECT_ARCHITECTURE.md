@@ -55,7 +55,7 @@ Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agu
 - `state/layout.ts` decide si los paneles son laterales u hojas. Su condición es la contraria de la variante `studio` de `styles.css`: hay que cambiar las dos a la vez. `short` es para alturas de menos de 560 px.
 - `ui/focus.ts`: `useFocusReturn` lleva el foco a un panel cuando desaparece el control que lo tenía.
 - `state/quality.ts`: calidad elegida y detección de dibujo por software. `graphics/shared/detail.ts` la lleva a los constructores de mallas; cambiarla monta otra escena.
-- `graphics/pace/`: `FullPace` mide y ajusta resolución y sombras (`tuner.ts`, sin Three); `LightPace` dibuja a demanda, a través de `LightImage`, que guarda la última imagen, la amplía suavizada y la recoloca al acercar o desplazar (`reprojection.ts`, sin Three). Quien pinte en el lienzo algo que no es la vista debe marcar `pace.repaint`.
+- `graphics/pace/`: `FullPace` mide y ajusta resolución y sombras (`tuner.ts`, sin Three); `LightPace` dibuja a demanda. `KeyView` dibuja una vista por trozos (`chunks.ts`, sin Three) con su profundidad; `Relief` la mira desde otra posición; `ring.ts` (sin Three) y `orbit.ts` deciden qué vistas preparar; `Surroundings` pone la mesa guardada y el fondo, y `Glass`, el cristal en vivo. Las mallas nuevas se reparten por capas según `renderOrder` (`layersOf`). Quien pinte en el lienzo algo que no es la vista debe marcar `pace.repaint`. Mientras `pace.exposing`, `SceneLighting` no mueve la luz.
 - `graphics/framing.ts`: encuadre del recipiente, común a la cámara y a las miniaturas.
 
 ## Riego y suelo

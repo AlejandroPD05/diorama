@@ -4,6 +4,7 @@ import type { DirectionalLight, HemisphereLight } from 'three'
 import type { GetSceneLight, SceneProps } from '../contracts'
 import { lerp, smoothstep } from '@/core/math'
 import { CONTAINERS } from '@/domain/containers'
+import { pace } from '../pace/signal'
 import { detail } from '../shared/detail'
 import { stage, studio } from '../shared/studio'
 import { StudioEnvironment } from './environment'
@@ -49,6 +50,8 @@ export function SceneLighting({ design, getLight }: Pick<SceneProps, 'design'> &
   const sun = useRef<DirectionalLight>(null)
   const hemi = useRef<HemisphereLight>(null)
   const env = useRef<StudioEnvironment | null>(null)
+  /** Tiempo (s) que la luz ha estado detenida. */
+  const held = useRef(0)
   const light = useRef<LightState>({ ready: false, elevation: 0, phase: 0, strength: 1, sample: createSkySample() })
 
   useEffect(() => {
@@ -80,7 +83,12 @@ export function SceneLighting({ design, getLight }: Pick<SceneProps, 'design'> &
   }, [centerY, extent])
 
   useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.1)
+    if (pace.exposing) {
+      held.current += delta
+      return
+    }
+    const dt = Math.min(delta, 0.1) + held.current
+    held.current = 0
     const { minutes, environment: { photoperiod, lightIntensity } } = getLight()
     const sky = trackSky(light.current, minutes, photoperiod, lightIntensity, dt)
     publishStudio(sky, dt)
@@ -95,7 +103,7 @@ export function SceneLighting({ design, getLight }: Pick<SceneProps, 'design'> &
       hemi.current.groundColor.copy(sky.floor)
       hemi.current.intensity = sky.hemi
     }
-    env.current?.update(state.scene, state.clock.elapsedTime, lerp(NIGHT_ENVIRONMENT, DAY_ENVIRONMENT, smoothstep(-0.12, 0.15, light.current.elevation)))
+    env.current?.update(state.scene, lerp(NIGHT_ENVIRONMENT, DAY_ENVIRONMENT, smoothstep(-0.12, 0.15, light.current.elevation)))
   }, -1)
 
   return (

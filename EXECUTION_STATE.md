@@ -1,7 +1,7 @@
 # DIORAMA — Estado de ejecución
 
-- **Etapa actual:** 12 — fluidez. Terminada: versión 1.3.1.
-- **Último bloque completado:** E12 — calidad ligera sin tarjeta gráfica, ajuste automático, aviso de aceleración desactivada y zoom nítido en ligera.
+- **Etapa actual:** 12 — fluidez. Terminada: versión 1.4.0.
+- **Último bloque completado:** E12 — calidad ligera sin tarjeta gráfica, ajuste automático, aviso de aceleración desactivada y movimiento fluido en ligera.
 - **Tarea en curso:** ninguna.
 - **Próxima tarea:** ninguna pendiente. Lo que queda sin verificar exige aparatos o personas: ver TEST_REPORT.
 
@@ -11,7 +11,7 @@ Entradas: `src/app/App.tsx`, `src/graphics/DioramaScene.tsx`, `src/graphics/pace
 
 ## Pruebas ejecutadas
 
-312 unitarias, 69 de interacción en Chromium y el recorrido de aceptación en Firefox y en WebKit, superadas; tipos, lint, compilación y uso sin conexión sin errores. Detalle en TEST_REPORT.md.
+320 unitarias, 69 de interacción en Chromium y el recorrido de aceptación en Firefox y en WebKit, superadas; tipos, lint, compilación y uso sin conexión sin errores. Detalle en TEST_REPORT.md.
 
 ## Errores conocidos
 
