@@ -155,3 +155,4 @@ Los que quedaban anotados y no exigen aparatos ni personas.
 | E12-1 | Escena ligera para equipos sin tarjeta gráfica | P0 | E2 | VALIDADA | En reposo la página responde a más de 20 fotogramas por segundo dibujando con el procesador |
 | E12-2 | Calidad que se ajusta al equipo | P1 | E12-1 | VALIDADA | Baja por pasos si va lento, no oscila y se puede fijar a mano |
 | E12-3 | Aviso de la aceleración desactivada | P0 | E12-1 | VALIDADA | Dice la causa y cómo arreglarla en cada navegador |
+| E12-4 | Zoom nítido en calidad ligera | P1 | E12-1 | VALIDADA | Al acercar no se ven bloques ni se vuelve a dibujar el terrario en cada paso |

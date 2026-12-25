@@ -32,3 +32,24 @@ test('sin tarjeta gráfica avisa, explica cómo arreglarlo y sigue siendo utiliz
   })
   expect(fps).toBeGreaterThan(20)
 })
+
+test('sin tarjeta gráfica, acercar la vista no pixela el terrario ni lo vuelve a dibujar en cada paso', async ({ page }) => {
+  await ready(page)
+  await page.getByRole('button', { name: 'Explorar ecosistema de demostración' }).click()
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  await page.waitForTimeout(3000)
+  const seen = () => page.evaluate(() => {
+    const { gl } = (window as unknown as { __three: { get(): { gl: { domElement: HTMLCanvasElement; info: { render: { triangles: number } } } } } }).__three.get()
+    return { sharpness: gl.domElement.width / gl.domElement.clientWidth, triangles: gl.info.render.triangles }
+  })
+  await page.mouse.move(640, 300)
+  const steps = []
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(0, -60)
+    await page.waitForTimeout(100)
+    steps.push(await seen())
+  }
+  for (const step of steps) expect(step.sharpness).toBeGreaterThanOrEqual(1)
+  // Lo último dibujado en cada paso es la imagen recolocada: dos triángulos.
+  for (const step of steps) expect(step.triangles).toBe(2)
+})

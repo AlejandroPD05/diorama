@@ -15,6 +15,7 @@ import { FOV, frame } from './framing'
 import { setFloraSway } from './elements'
 import { FullPace } from './pace/FullPace'
 import { LightPace } from './pace/LightPace'
+import { pace } from './pace/signal'
 import { detail } from './shared/detail'
 import { Snapshots } from './Snapshots'
 
@@ -96,6 +97,7 @@ function CameraRig({ handle, still }: { handle: Ref<SceneHandle>; still: boolean
       if (overlay) overlay.visible = shown
       if (shift && camera instanceof PerspectiveCamera) camera.setViewOffset(shift.fullWidth, shift.fullHeight, shift.offsetX, shift.offsetY, shift.width, shift.height)
       gl.render(scene, camera)
+      pace.repaint = true
     }),
   }), [reset, get, camera])
   // Al entrar o salir de la bienvenida la cámara vuelve a su sitio.

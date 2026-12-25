@@ -1,12 +1,12 @@
 # DIORAMA — Informe de pruebas
 
-Última ejecución: 2026-12-25, versión 1.3.0. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
+Última ejecución: 2026-12-25, versión 1.3.1. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
 
 | Comprobación | Resultado |
 | --- | --- |
 | `npm run typecheck` y `npm run lint` | Sin errores |
-| `npm test` | 305 de 305 (35 archivos, 1 min en dos mitades simultáneas) |
-| `npm run test:e2e` | 67 de 67 |
+| `npm test` | 312 de 312 (36 archivos, 1 min en dos mitades simultáneas) |
+| `npm run test:e2e` | 69 de 69 |
 | `npm run test:e2e:firefox` | 1 de 1: el recorrido de aceptación completo |
 | `npm run test:e2e:webkit` | 1 de 1: el mismo recorrido, sin errores de consola |
 | `npm run build` | Correcto: interfaz 179 kB gzip, escena 337 kB gzip y tres workers |
@@ -148,6 +148,16 @@ Hasta la 1.2.0 solo se medía con la tarjeta gráfica y a 60 Hz. Con la acelerac
 | Con tarjeta gráfica, pantalla de 164 Hz | 165 por segundo | 165 por segundo, también al girar y a 100× (peor fotograma, 14 ms) |
 | Sin ella, en reposo (respuesta de la página) | 1 por segundo | 54–60 por segundo |
 | Sin ella, al girar la cámara | 1 por segundo | 7–8 por segundo, a menor resolución |
+
+En la 1.3.1, sin tarjeta gráfica, a 1888×890 con el terrario desértico (la página, durante el gesto):
+
+| | 1.3.0 | 1.3.1 |
+| --- | --- | --- |
+| Acercar | 7 por segundo, a bloques | 53 por segundo, nítido |
+| Alejar | 10 por segundo, a bloques | 33–48 por segundo, nítido |
+| Girar | 14 por segundo, a bloques | 12 por segundo, suavizado |
+
+Al soltar, definir la imagen detiene la página entre 0,5 y 0,8 s.
 
 - Página frenada a propósito a 15 por segundo: baja cinco escalones y pasa a ligera a los 16 s.
 - En ligera se ha comprobado colocar, el anillo del pincel, el cambio de apariencia, la tapa y la fotografía.

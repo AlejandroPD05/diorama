@@ -1,5 +1,16 @@
 # DIORAMA — Registro de cambios
 
+## 1.3.1 — Zoom nítido sin tarjeta gráfica (2026-12-25)
+
+### Corregido
+- En calidad ligera la imagen se veía a bloques al acercar, alejar, desplazar o girar la vista.
+- En calidad ligera, la hora de la luz, el modo y algunas acciones no se veían hasta mover la cámara, y una selección hecha justo al soltar podía no dibujarse.
+- El terrario queda en blanco menos tiempo si el controlador gráfico se reinicia.
+
+### Cambiado
+- Al acercar, alejar o desplazar en calidad ligera se recoloca la última imagen definida en vez de dibujar otra peor: se ve nítida y va a unas 50 por segundo en vez de 7–10.
+- Al girar, la imagen provisional se amplía con suavizado. En reposo se dibuja a resolución completa y con los bordes limados.
+
 ## 1.3.0 — Fluidez (2026-12-25)
 
 ### Añadido

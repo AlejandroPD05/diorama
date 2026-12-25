@@ -87,3 +87,4 @@
 | D83 | En ligera la escena se dibuja a demanda: borrador al moverse, imagen definida al parar | Sin tarjeta gráfica una imagen completa cuesta un segundo y detiene toda la página. En reposo no hay nada nuevo que dibujar |
 | D84 | Se avisa de la aceleración desactivada en vez de ocultarla con la calidad ligera | Es la causa y tiene arreglo en un minuto, pero una web no puede cambiar ese ajuste |
 | D85 | El rendimiento se mide a la frecuencia de la pantalla y también sin tarjeta gráfica | Medir solo con la gráfica y a 60 Hz escondió el problema durante varias versiones |
+| D86 | En ligera, al acercar o desplazar se mueve la imagen ya dibujada | Si la cámara no gira, la vista nueva es casi la anterior ampliada: recolocarla cuesta dos triángulos. Lo que está más cerca o más lejos del centro se desvía un poco hasta que la imagen se define, al parar |

@@ -14,6 +14,24 @@ const canvas = (page: Page) => page.evaluate(() => {
   return { antialias: gl.getContext().getContextAttributes()?.antialias, tufts: scene.getObjectByName('moss-tufts')?.count ?? Infinity }
 })
 
+// Lo que cambia la escena sin mover la cámara también tiene que verse.
+test('en ligera, la hora de la luz y la selección se dibujan con la cámara quieta', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('diorama.preferences.v1', JSON.stringify({ quality: 'light' })))
+  const problems = await open(page)
+  await page.evaluate(() => (window as unknown as { __diorama: { useStudio: { getState(): { setMode(m: string): void } } } }).__diorama.useStudio.getState().setMode('creative'))
+  await expect.poll(() => drawn(page, 1), { timeout: 15_000 }).toBe(0)
+  const slider = page.getByRole('slider', { name: 'Hora de la luz' })
+  await slider.press('Home')
+  expect(await drawn(page, 1)).toBeGreaterThan(0)
+  await expect.poll(() => drawn(page, 1), { timeout: 15_000 }).toBe(0)
+  await page.evaluate(() => {
+    const { useStudio, useEditor } = (window as unknown as { __diorama: { useStudio: { getState(): { design: { elements: { id: string }[] } } }; useEditor: { getState(): { select(id: string): void } } } }).__diorama
+    useEditor.getState().select(useStudio.getState().design.elements[0]!.id)
+  })
+  expect(await drawn(page, 1)).toBeGreaterThan(0)
+  expect(problems).toEqual([])
+})
+
 test('la calidad se cambia sin perder el terrario y se recuerda', async ({ page }) => {
   const problems = await open(page)
   const high = await canvas(page)
