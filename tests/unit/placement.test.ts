@@ -42,7 +42,7 @@ describe('colocación', () => {
     const d = design([boulder, plant('f', 'fern', 0.6, 0)])
     expect(placementProblem(d, rock('n', 0.3, 0))).toEqual({ reason: 'overlap', with: boulder })
     expect(placementProblem(d, plant('n', 'fittonia', 0.8, 0))).toBeNull()
-    expect(placementProblem(d, plant('n', 'moss', 0, 0))).toBeNull()
+    for (const carpet of ['moss', 'creeper', 'ivy'] as const) expect(placementProblem(d, plant('n', carpet, 0, 0)), carpet).toBeNull()
     expect(placementProblem(d, boulder)).toBeNull()
   })
 

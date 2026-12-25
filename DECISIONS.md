@@ -76,3 +76,7 @@
 | D72 | Service worker propio con la lista exacta de cada compilación | Treinta líneas frente a una dependencia. La versión nueva espera a que se cierre la anterior: nunca se mezclan archivos |
 | D73 | Sonido sintetizado con Web Audio, sin grabaciones | Nada que descargar ni licencias, y cada capa responde a una variable del modelo |
 | D74 | Fuera las dependencias de posprocesado | No se usaban |
+| D75 | La campana sube recta sobre tres corchos y la luna rectangular se corre hacia atrás | Inclinada, la pared de la campana cortaba el sustrato; corrida a un lado, la luna se salía de la pantalla en vertical |
+| D76 | El proyecto guarda la fauna y los tamaños de su primer día (`start`, opcional) | Reiniciar una demostración la dejaba sin animales. En proyectos anteriores no se inventa: se avisa de que vuelven sin fauna |
+| D77 | Una lectura o un ajuste ilegibles se descartan al abrir | Un año mal escrito dejaba sin abrir un terrario entero |
+| D78 | El ajuste calculado caduca si cambian las lecturas, la sala o el terrario | Aplicarlo después de seguir su propio consejo corregía dos veces |

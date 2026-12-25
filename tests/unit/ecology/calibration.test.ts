@@ -12,6 +12,19 @@ describe('calibración con mediciones reales', () => {
     for (const id of ['warming', 'evaporation', 'leakage'] as const) expect(Math.abs(Math.log(factors[id]))).toBeLessThan(0.25)
   }, 60_000)
 
+  it('una magnitud que se empieza a medir días después no falsea el ajuste', () => {
+    const readings = measure(NEUTRAL, 5).map((r) => (r.minutes < ORIGIN + 3 * DAY ? { ...r, soil: null } : r))
+    const { useless, before } = calibrate(eco(), design, readings)
+    expect(before.soil!).toBeLessThan(0.01)
+    expect(useless).toBe(true)
+  }, 60_000)
+
+  it('con la humedad mantenida compara con el humidificador en marcha', () => {
+    const held = { ...design, environment: { ...design.environment, heldHumidity: 0.85 } }
+    const { useless } = calibrate(eco(), held, measure(NEUTRAL, 4, 0, held))
+    expect(useless).toBe(true)
+  }, 60_000)
+
   it('exige lecturas suficientes y solo usa las tres últimas semanas', () => {
     const at = (h: number): Reading => ({ minutes: ORIGIN + h * 60, temperature: 20, humidity: null, soil: null, water: null })
     expect(readiness([])).toEqual({ ok: false, reason: 'few' })

@@ -1,9 +1,9 @@
 # DIORAMA — Estado de ejecución
 
-- **Etapa actual:** 10 — ampliaciones tras la 1.0.0 (tabla en MASTER_TASKS).
-- **Último bloque completado:** E10-6 a E10-11 — calibración, fotografía, CSV, enlace, uso sin conexión y sonido.
-- **Tarea en curso:** E10-12 — revisión independiente y correcciones.
-- **Próxima tarea:** la siguiente PENDIENTE de la etapa 10, por orden. Al cerrar cada una: pruebas, documentación, commit y subida a `main`.
+- **Etapa actual:** 10 — ampliaciones tras la 1.0.0 (tabla en MASTER_TASKS). Terminada: versión 1.1.0.
+- **Último bloque completado:** E10-12 — revisión independiente, correcciones y publicación.
+- **Tarea en curso:** ninguna.
+- **Próxima tarea:** ninguna pendiente. Lo que queda sin verificar exige aparatos o personas: ver TEST_REPORT.
 
 ## Archivos
 
@@ -11,7 +11,7 @@ Entradas: `src/app/App.tsx`, `src/graphics/DioramaScene.tsx`, `src/ecology/index
 
 ## Pruebas ejecutadas
 
-227 unitarias, 45 de interacción en Chromium y el recorrido de aceptación en Firefox, superadas; tipos, lint y compilación sin errores. Detalle en TEST_REPORT.md.
+278 unitarias, 63 de interacción en Chromium y el recorrido de aceptación en Firefox, superadas; tipos, lint, compilación y uso sin conexión sin errores. Detalle en TEST_REPORT.md.
 
 ## Errores conocidos
 

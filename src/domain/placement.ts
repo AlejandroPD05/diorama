@@ -1,6 +1,7 @@
 import { clamp } from '@/core/math'
 import { CONTAINERS, footprintHalfExtent, interiorRadiusAt, isInside } from './containers'
 import { coreOf, elementBounds, type PlantGrowth } from './extent'
+import { SPECIES } from './species'
 import { reliefAt, sculptTerrain, substrateThickness, surfaceHeight } from './terrain'
 import { isPlant, type ContainerKind, type DioramaDesign, type DioramaElement, type Terrain, type WaterElement } from './types'
 
@@ -43,7 +44,7 @@ function segmentDistance(p: Capsule, q: Capsule): number {
 }
 
 /** Musgo y rastreras trepan por piedra y madera, y conviven con cualquier planta. */
-const isCarpet = (e: DioramaElement) => e.variant === 'moss' || e.variant === 'creeper'
+const isCarpet = (e: DioramaElement) => isPlant(e) && SPECIES[e.variant].carpet === true
 
 const isMineral = (e: DioramaElement) => e.category === 'rock' || e.category === 'wood'
 

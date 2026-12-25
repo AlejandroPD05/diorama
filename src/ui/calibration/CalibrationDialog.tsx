@@ -43,7 +43,7 @@ function AddReading({ onAdd }: { onAdd: (r: Reading) => void }) {
       const [hour, minute] = (time ?? '').split(':').map(Number)
       const reading: Reading = { minutes: localMinutes(year!, month!, day!, hour!, minute!), temperature: value('temperature', 1), humidity: value('humidity', 100), soil: value('soil', 100), water: value('water', 1000) }
       if (!Number.isFinite(reading.minutes) || !isPlausible(reading)) {
-        setProblem('Escribe la fecha y al menos una medición o un riego.')
+        setProblem('Escribe la fecha, con las cuatro cifras del año, y al menos una medición o un riego.')
         return
       }
       setProblem('')
@@ -52,7 +52,7 @@ function AddReading({ onAdd }: { onAdd: (r: Reading) => void }) {
     }}>
       <label className="grid gap-1 max-sm:col-span-2">
         <span className="text-[15px] text-muted">Fecha y hora</span>
-        <input name="moment" type="datetime-local" required defaultValue={nowField()} className={input} />
+        <input name="moment" type="datetime-local" required min="1971-01-01T00:00" max="2099-12-31T23:59" defaultValue={nowField()} className={input} />
       </label>
       {field('temperature', 'Temperatura (°C)', { min: -40, max: 80, step: 0.1 })}
       {field('humidity', 'Aire (%)', { min: 0, max: 100, step: 0.1 })}
@@ -66,6 +66,16 @@ function AddReading({ onAdd }: { onAdd: (r: Reading) => void }) {
 
 function ReadingsTable({ readings, onRemove }: { readings: readonly Reading[]; onRemove: (minutes: number) => void }) {
   const cell = (v: number | null, format: (v: number) => string) => <td className="px-3 py-1">{v === null ? '—' : format(v)}</td>
+  const body = useRef<HTMLTableSectionElement>(null)
+  const drop = (minutes: number, i: number) => {
+    onRemove(minutes)
+    // La fila enfocada desaparece: el foco pasa a la que ocupa su lugar.
+    requestAnimationFrame(() => {
+      const left = body.current?.querySelectorAll('button')
+      const next = left?.[Math.min(i, left.length - 1)] ?? document.getElementById('readings-title')
+      next?.focus()
+    })
+  }
   return (
     <div className="max-h-56 overflow-auto rounded-md border border-line" tabIndex={0} role="region" aria-label="Lecturas anotadas">
       <table className="tabular w-full min-w-[560px] text-right text-[15px]">
@@ -75,14 +85,14 @@ function ReadingsTable({ readings, onRemove }: { readings: readonly Reading[]; o
             <th scope="col" className="px-3 py-2">Sustrato</th><th scope="col" className="px-3 py-2">Riego</th><td />
           </tr>
         </thead>
-        <tbody>
-          {[...readings].reverse().map((r) => {
+        <tbody ref={body}>
+          {[...readings].reverse().map((r, i) => {
             const label = when.format(r.minutes * 60_000)
             return (
               <tr key={r.minutes} className="border-t border-line">
                 <th scope="row" className="px-3 py-1 text-left font-normal whitespace-nowrap">{label}</th>
                 {cell(r.temperature, celsius)}{cell(r.humidity, percent)}{cell(r.soil, percent)}{cell(r.water, (v) => milliliters(v * 1000))}
-                <td className="w-10"><button type="button" onClick={() => onRemove(r.minutes)} aria-label={`Quitar la lectura del ${label}`} className="grid size-8 place-items-center rounded-md hover:bg-line"><Icon name="trash" className="size-4" /></button></td>
+                <td className="w-10"><button type="button" onClick={() => drop(r.minutes, i)} aria-label={`Quitar la lectura del ${label}`} className="grid size-8 place-items-center rounded-md hover:bg-line"><Icon name="trash" className="size-4" /></button></td>
               </tr>
             )
           })}
@@ -131,7 +141,7 @@ function Legend() {
 
 /** Ajusta el modelo a un terrario de verdad a partir de lo que se ha medido en él. */
 export function CalibrationDialog({ onClose }: { onClose: () => void }) {
-  const { status, progress, result, add, remove, removeAll, run, cancel, apply, withdraw } = useCalibration()
+  const { status, progress, result, outdated, add, remove, removeAll, run, cancel, apply, withdraw } = useCalibration()
   const calibration = useStudio((s) => s.design.calibration)
   const environment = useStudio((s) => s.design.environment)
   const project = useStudio((s) => s.projectName)
@@ -141,6 +151,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null)
   const [focus, setFocus] = useState<number | null>(null)
   const ready = readiness(readings)
+  const searching = status === 'running'
   const applied = result !== null && fit !== null && JSON.stringify(fit.factors) === JSON.stringify(result.factors)
 
   const load = async (file: File) => {
@@ -166,7 +177,7 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
 
           <section aria-labelledby="readings-title" className="grid gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 id="readings-title" className="grow font-serif text-[19px] font-medium">Lecturas{readings.length > 0 && <span className="tabular ml-2 text-muted">{readings.length}</span>}</h3>
+              <h3 id="readings-title" tabIndex={-1} className="grow font-serif text-[19px] font-medium">Lecturas{readings.length > 0 && <span className="tabular ml-2 text-muted">{readings.length}</span>}</h3>
               <input ref={picker} type="file" accept=".csv,.txt,.tsv,text/csv" hidden data-readings onChange={(e) => {
                 const file = e.target.files?.[0]
                 e.target.value = ''
@@ -190,35 +201,39 @@ export function CalibrationDialog({ onClose }: { onClose: () => void }) {
           <section aria-labelledby="fit-title" className="grid gap-3">
             <h3 id="fit-title" className="font-serif text-[19px] font-medium">Ajuste</h3>
             <p className="max-w-[68ch] text-muted">
-              Se compara con este terrario tal como está ahora: sala a {celsius(environment.roomTemperature)}, {hours(environment.photoperiod)} de luz y tapa abierta al {percent(environment.ventilation)}. Comprueba antes que se parece al tuyo.
+              Se compara con este terrario tal como está ahora: sala a {celsius(environment.roomTemperature)}, {hours(environment.photoperiod)} de luz y tapa abierta al {percent(environment.ventilation)}{environment.heldHumidity !== null && `, con la humedad del aire mantenida al ${percent(environment.heldHumidity)}`}. Comprueba antes que se parece al tuyo.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              {status === 'running' ? (
+              {/* Un solo botón: si se cambiara por otro, el foco se perdería. */}
+              <button type="button" aria-disabled={!searching && !ready.ok} onClick={searching ? cancel : ready.ok ? run : undefined}
+                className={searching || result ? button : 'h-10 rounded-md bg-forest px-5 font-bold text-on-forest hover:opacity-90 active:translate-y-px aria-disabled:opacity-45 aria-disabled:active:translate-y-0'}>
+                {searching ? 'Cancelar' : 'Buscar el ajuste'}
+              </button>
+              <p role="status" className="sr-only">{searching ? 'Buscando el ajuste. Puede tardar un minuto.' : result ? `Ajuste listo. ${verdict(result)}` : ''}</p>
+              {searching && (
                 <>
-                  <button type="button" className={button} onClick={cancel}>Cancelar</button>
                   <div role="progressbar" aria-label="Buscando el ajuste" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} className="h-1.5 w-56 overflow-hidden rounded-full bg-line">
                     <div className="h-full origin-left bg-forest" style={{ transform: `scaleX(${progress})` }} />
                   </div>
                   <span className="text-muted">Probando ajustes. Puede tardar un minuto.</span>
                 </>
-              ) : (
-                <button type="button" disabled={!ready.ok} onClick={run} className={result ? button : 'h-10 rounded-md bg-forest px-5 font-bold text-on-forest hover:opacity-90 active:translate-y-px disabled:opacity-45'}>Buscar el ajuste</button>
               )}
+              {outdated && ready.ok && <p role="status">Han cambiado las lecturas o el terrario: hay que buscar el ajuste otra vez.</p>}
               {!ready.ok && <p className="text-muted">{ready.reason === 'few' ? `Hacen falta al menos ${MIN_READINGS} mediciones.` : 'Las mediciones deben abarcar un día entero, mejor varios.'}</p>}
-              {ready.ok && status === 'idle' && !result && <p className="text-muted">Se usan las lecturas de las últimas {MAX_SPAN_DAYS / 7} semanas.</p>}
+              {ready.ok && status === 'idle' && !result && !outdated && <p className="text-muted">Se usan las lecturas de las últimas {MAX_SPAN_DAYS / 7} semanas.</p>}
             </div>
             {status === 'failed' && <p role="alert" className="text-clay">No se ha podido calcular el ajuste. Vuelve a intentarlo.</p>}
 
-            {fit && !(result && !applied) && (
+            {fit && (
               <div className="grid gap-3 rounded-md border border-line p-4">
-                <p><b>Este terrario usa el modelo ajustado</b> con {fit.readings} mediciones.</p>
-                <Findings fit={fit} />
+                <p><b>Este terrario usa el modelo ajustado</b> con {fit.readings} mediciones.{result && !applied && ' Debajo está el de la última búsqueda.'}</p>
+                {(!result || applied) && <Findings fit={fit} />}
                 {!result && <Errors fit={fit} />}
                 <button type="button" className={`${button} w-fit`} onClick={withdraw}>Volver al modelo general</button>
               </div>
             )}
             {result && (
-              <div className="grid gap-4" aria-live="polite">
+              <div className="grid gap-4">
                 {!applied && (
                   <>
                     <p className="font-bold">{verdict(result)}</p>

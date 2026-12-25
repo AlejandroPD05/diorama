@@ -24,11 +24,17 @@ export const useSound = create<SoundState>()((set, get) => ({
 export function startSound(): () => void {
   let context: AudioContext | null = null
   let player: AmbiencePlayer | null = null
-  let lastEvent = 0
+  /** Riego que ya ha sonado. Los seguidos se suman al mismo suceso: suena lo que se añade. */
+  let poured = { id: 0, liters: 0 }
+  let epoch = -1
 
   const audible = () => useSound.getState().on && !document.hidden
   const tick = () => {
-    if (!player || !audible()) return
+    if (!player || !audible()) {
+      // Lo que se riega en silencio no suena después.
+      epoch = -1
+      return
+    }
     const eco = getEco()
     const { snapshot, design } = useStudio.getState()
     const { minutes, environment } = getSceneLight()
@@ -36,15 +42,21 @@ export function startSound(): () => void {
       minutes, photoperiod: environment.photoperiod, ventilation: environment.ventilation, biome: biomeOf(design).id, temperature: snapshot.summary.airTemperature,
       condensation: eco.condensation, pondWater: Object.values(eco.ponds).reduce((a, b) => a + b, 0), isopods: snapshot.summary.fauna.isopods,
     }))
-    const last = eco.events.at(-1)
-    if (last && last.id > lastEvent && last.kind === 'watering') player.shower(Number(last.data.liters) || 0)
-    lastEvent = last?.id ?? 0
+    const { id, liters } = lastPour()
+    // Al abrir otro terrario, sus riegos son historia; al deshacer, se vuelve a uno que ya sonó.
+    const fresh = epoch !== useStudio.getState().epoch || id < poured.id ? 0 : liters - (id === poured.id ? poured.liters : 0)
+    epoch = useStudio.getState().epoch
+    poured = { id, liters }
+    if (id > 0 && fresh > 0) player.shower(fresh)
+  }
+  const lastPour = () => {
+    const e = getEco().events.findLast((x) => x.kind === 'watering')
+    return e ? { id: e.id, liters: Number(e.data.liters) || 0 } : { id: 0, liters: 0 }
   }
   const refresh = () => {
     if (audible() && !context && typeof AudioContext !== 'undefined') {
       context = new AudioContext()
       player = new AmbiencePlayer(context)
-      lastEvent = getEco().events.at(-1)?.id ?? 0
     }
     player?.setVolume(audible())
     // Sin un gesto previo el navegador lo deja en pausa: se reintenta con el primero.

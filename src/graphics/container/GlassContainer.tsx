@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BackSide, FrontSide, type BufferGeometry, type Group, type IUniform, type Material, type Mesh } from 'three'
+import { BackSide, FrontSide, type BufferGeometry, type Group, type IUniform, type Material } from 'three'
 import type { ContainerKind } from '@/domain/types'
 import { clamp01 } from '@/core/math'
 import { RENDER_ORDER, type GetEco } from '../contracts'
@@ -20,6 +20,9 @@ export interface GlassContainerProps {
 /** El corcho nace del surco de la peana. */
 const WEDGE_FOOT = 0.045
 
+/** Tres apoyos: ninguno justo delante, donde taparía el corte del sustrato. */
+const WEDGE_ANGLES = [0.95, 0.95 + (2 * Math.PI) / 3, 0.95 + (4 * Math.PI) / 3] as const
+
 const noRaycast = () => undefined
 
 function publishStage(kind: ContainerKind): void {
@@ -28,13 +31,13 @@ function publishStage(kind: ContainerKind): void {
   stage.uFootprint.value.set(x, z, round, 0)
 }
 
-function poseLid(kind: ContainerKind, opening: number, lid: Group | null, wedge: Mesh | null): void {
+function poseLid(kind: ContainerKind, opening: number, lid: Group | null, wedges: Group | null): void {
   const { position, tilt, gap } = lidPose(kind, opening)
   lid?.position.set(...position)
   lid?.rotation.set(0, 0, tilt)
-  if (!wedge) return
-  wedge.visible = gap > 0.02
-  wedge.scale.set(1, gap + WEDGE_FOOT, 1)
+  if (!wedges) return
+  wedges.visible = gap > 0.02
+  wedges.scale.set(1, gap + WEDGE_FOOT, 1)
 }
 
 /** El vaho persigue al valor simulado: con la simulación acelerada no parpadea. */
@@ -89,7 +92,7 @@ export function GlassContainer({ kind, opening, getEco }: GlassContainerProps) {
   }, [materials])
 
   const lid = useRef<Group>(null)
-  const wedge = useRef<Mesh>(null)
+  const wedges = useRef<Group>(null)
   /** Apertura que se está viendo; negativa hasta el primer fotograma, que no se anima. */
   const shown = useRef(-1)
 
@@ -99,9 +102,9 @@ export function GlassContainer({ kind, opening, getEco }: GlassContainerProps) {
     if (shown.current === opening) return
     const next = shown.current < 0 ? opening : shown.current + (opening - shown.current) * (1 - Math.exp(-dt / 0.22))
     shown.current = Math.abs(next - opening) < 0.0005 ? opening : next
-    poseLid(kind, shown.current, lid.current, wedge.current)
+    poseLid(kind, shown.current, lid.current, wedges.current)
   })
-  useLayoutEffect(() => poseLid(kind, Math.max(0, shown.current), lid.current, wedge.current), [kind])
+  useLayoutEffect(() => poseLid(kind, Math.max(0, shown.current), lid.current, wedges.current), [kind])
 
   return (
     <group name="vessel">
@@ -109,7 +112,11 @@ export function GlassContainer({ kind, opening, getEco }: GlassContainerProps) {
       <group ref={lid} name="lid">
         <Part part={vessel.lid} materials={materials} />
       </group>
-      {vessel.wedge && <mesh ref={wedge} geometry={vessel.wedge} material={materials.cork} position={[DOME_RIM, -WEDGE_FOOT, 0]} castShadow receiveShadow raycast={noRaycast} />}
+      <group ref={wedges} position={[0, -WEDGE_FOOT, 0]}>
+        {vessel.wedge && WEDGE_ANGLES.map((a) => (
+          <mesh key={a} geometry={vessel.wedge!} material={materials.cork} position={[DOME_RIM * Math.sin(a), 0, DOME_RIM * Math.cos(a)]} castShadow receiveShadow raycast={noRaycast} />
+        ))}
+      </group>
     </group>
   )
 }

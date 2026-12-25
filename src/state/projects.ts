@@ -5,9 +5,8 @@ import { YOUNG_PLANT_SIZE } from '@/domain/extent'
 import { packTerrarium, SHARE_KEY, shareable, type SharedTerrarium, unpackTerrarium } from '@/persistence/share'
 import { createEmptyDesign } from '@/domain/starter'
 import type { ContainerKind, DioramaDesign } from '@/domain/types'
-import { createEcoState } from '@/ecology'
 import { MAX_FILE_BYTES } from '@/persistence/file'
-import { DEFAULT_VIEW_HOUR, type Mode, parseProject, PROJECT_VERSION, serializeProject, START_MINUTES, type Project } from '@/persistence/project'
+import { DEFAULT_VIEW_HOUR, type EcoStart, firstDay, type Mode, parseProject, PROJECT_VERSION, serializeProject, type Project } from '@/persistence/project'
 import { ProjectStore, type ProjectEntry, type SaveFailure } from '@/persistence/store'
 import { useEditor } from './editor'
 import { commitTyping } from './keys'
@@ -15,7 +14,7 @@ import type { Origin } from './preferences'
 import { clock, getEco, useStudio } from './studio'
 
 /** Lo que identifica al proyecto abierto; el contenido vivo está en el estudio y en el estado ecológico. */
-type Identity = Pick<Project, 'id' | 'createdAt' | 'revision' | 'origin' | 'plantSize' | 'thumbnail'>
+type Identity = Pick<Project, 'id' | 'createdAt' | 'revision' | 'origin' | 'plantSize' | 'start' | 'thumbnail'>
 
 export type SaveStatus = 'saved' | 'dirty' | 'failed'
 
@@ -92,28 +91,29 @@ function freeName(base: string, entries: readonly ProjectEntry[]): string {
   for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`
 }
 
-function build(name: string, origin: Origin, design: DioramaDesign, plantSize: number, paused: boolean, mode: Mode = 'ecosystem'): Project {
+function build(name: string, origin: Origin, design: DioramaDesign, plantSize: number, paused: boolean, mode: Mode = 'ecosystem', start?: EcoStart): Project {
   const now = Date.now()
   return {
     format: 'diorama', version: PROJECT_VERSION, id: crypto.randomUUID(), name, createdAt: now, updatedAt: now, revision: 0, origin, plantSize, mode, viewHour: DEFAULT_VIEW_HOUR,
-    clock: { speed: 1, paused, queuedMinutes: 0 }, design, eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize }),
+    clock: { speed: 1, paused, queuedMinutes: 0 }, design, eco: firstDay(design, plantSize, start),
+    ...(start ? { start } : {}),
   }
 }
 
+/** Habitantes con los que nace la demostración de un bioma. */
+const demoStart = (biome: BiomeId): EcoStart => ({ sizes: {}, fauna: { springtails: 0, isopods: 0, ...BIOMES[biome].demo.fauna } })
+
 /** La demostración de un bioma, ya en marcha y con su fauna. */
 function buildDemo(biome: BiomeId, entries: readonly ProjectEntry[] = []): Project {
-  const { name, plantSize, fauna } = BIOMES[biome].demo
-  const design = createDemoDesign(biome)
-  const project = build(freeName(name, entries), 'demo', design, plantSize, false)
-  return { ...project, eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize, fauna }) }
+  const { name, plantSize } = BIOMES[biome].demo
+  return build(freeName(name, entries), 'demo', createDemoDesign(biome), plantSize, false, 'ecosystem', demoStart(biome))
 }
 
 /** El terrario de un enlace empieza en su primer día, con las plantas y la fauna que tenía al compartirlo. */
 function buildShared(shared: SharedTerrarium, entries: readonly ProjectEntry[] = []): Project {
   const { design, plantSize, sizes, fauna, mode } = shared
   const name = shared.name.trim().slice(0, MAX_NAME) || 'Terrario compartido'
-  const project = build(freeName(name, entries), 'demo', design, plantSize, false, mode)
-  return { ...project, eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize: sizes, fauna }) }
+  return build(freeName(name, entries), 'demo', design, plantSize, false, mode, { sizes, fauna })
 }
 
 const UNREADABLE = {
@@ -136,8 +136,8 @@ export const useProjects = create<ProjectsState>()((set, get) => {
     studio().load(project)
     useEditor.getState().reset()
     savedMinutes = project.eco.minutes
-    const { id, createdAt, revision, origin, plantSize, thumbnail } = project
-    set({ screen: 'studio', current: { id, createdAt, revision, origin, plantSize, thumbnail }, status: 'saved', failure: null, savedAt: revision ? project.updatedAt : null, problem: null })
+    const { id, createdAt, revision, origin, plantSize, start, thumbnail } = project
+    set({ screen: 'studio', current: { id, createdAt, revision, origin, plantSize, start, thumbnail }, status: 'saved', failure: null, savedAt: revision ? project.updatedAt : null, problem: null })
     projectStore.rememberLast(id)
   }
   const start = (project: Project) => {
@@ -323,8 +323,8 @@ export const useProjects = create<ProjectsState>()((set, get) => {
         set({ problem: 'El enlace está incompleto o no es de DIORAMA. Pide que te lo envíen otra vez.' })
         return
       }
-      studio().load(buildShared(shared))
-      set({ shared, resumable: null, problem: null })
+      set({ shared, problem: null })
+      showcase()
     },
 
     openShared: () => {
@@ -368,7 +368,7 @@ export const useProjects = create<ProjectsState>()((set, get) => {
       const { design, projectName, speed, paused, mode, viewHour } = studio()
       studio().load({
         name: projectName, design, mode, viewHour, clock: { speed, paused, queuedMinutes: 0 },
-        eco: createEcoState(design, { startMinutes: START_MINUTES, plantSize: current.plantSize }),
+        eco: firstDay(design, current.plantSize, current.start),
       })
       useEditor.getState().reset()
       get().save()
@@ -381,6 +381,14 @@ const copyName = (name: string) => `${name.replace(/ \(copia\)( \d+)?$/, '').sli
 
 /** Prepara el inicio: detrás se ve el último proyecto, o la demostración si no hay ninguno. */
 export function showcase(): void {
+  const { shared } = useProjects.getState()
+  if (shared) {
+    // Mientras hay un terrario por abrir, es el que se ve.
+    studio().load(buildShared(shared))
+    useProjects.setState({ resumable: null, hasProjects: !projectStore.isEmpty })
+    useEditor.getState().reset()
+    return
+  }
   const last = projectStore.lastId()
   const result = last === null ? null : projectStore.read(last)
   const project = result?.ok ? result.project : projectStore.list().find((e) => e.project)?.project

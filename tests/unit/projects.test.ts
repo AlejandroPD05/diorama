@@ -6,6 +6,8 @@ const storage = new MemoryStorage()
 vi.stubGlobal('window', Object.assign(new EventTarget(), { localStorage: storage }))
 vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible', querySelector: () => null }))
 vi.stubGlobal('localStorage', storage)
+vi.stubGlobal('location', { href: 'https://ejemplo.test/' })
+Object.assign(window, { history: { replaceState: () => undefined } })
 
 const { useProjects, showcase, startAutosave, projectStore } = await import('@/state/projects')
 const { useStudio, getEco } = await import('@/state/studio')
@@ -146,6 +148,43 @@ describe('proyectos', () => {
     expect(getEco().events).toEqual([])
     expect(studio().design.elements.some((e) => e.id === 'demo-4')).toBe(false)
     expect(stored().eco.minutes).toBe(540)
+  })
+
+  it('reiniciar devuelve la fauna y los tamaños del primer día, también tras cerrar y volver', async () => {
+    projects().openDemo()
+    const born = structuredClone(getEco().cells)
+    const link = await projects().shareLink(projects().current!.id)
+    advanceEcosystem(getEco(), studio().design, 5 * 1440)
+    projects().restart()
+    expect(getEco().cells.springtails).toEqual(born.springtails)
+    expect(getEco().cells.isopods).toEqual(born.isopods)
+
+    if (!link) throw new Error('sin enlace')
+    await projects().receive(new URL(link).hash)
+    projects().openShared()
+    const first = structuredClone(getEco())
+    advanceEcosystem(getEco(), studio().design, 5 * 1440)
+    const { id } = projects().current!
+    projects().goHome(true)
+    projects().open(id)
+    projects().restart()
+    expect(getEco().plants).toEqual(first.plants)
+    expect(getEco().cells.springtails).toEqual(first.cells.springtails)
+  })
+
+  it('con un enlace por abrir, renombrar otro proyecto no cambia el terrario que se ofrece', async () => {
+    projects().openDemo()
+    const { id } = projects().current!
+    const link = await projects().shareLink(id)
+    projects().createEmpty('sphere')
+    const own = projects().current!.id
+    if (!link) throw new Error('sin enlace')
+    await projects().receive(new URL(link).hash)
+    const { container } = studio().design
+    projects().rename(own, 'Otro')
+    expect(projects().shared).not.toBeNull()
+    expect(projects().resumable).toBeNull()
+    expect(studio().design.container).toBe(container)
   })
 
   it('la guía avanza con lo que se hace de verdad y no vuelve tras terminar', () => {

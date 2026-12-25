@@ -1,4 +1,4 @@
-// Comprueba la compilación publicada: se abre en /diorama/, se apaga el servidor y debe seguir funcionando.
+// Comprueba la compilación publicada: se abre en /diorama/, el servidor falla y después se apaga, y debe seguir funcionando.
 // Uso: npm run build && node scripts/offline.mjs
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -6,7 +6,9 @@ import { extname } from 'node:path'
 import { chromium } from '@playwright/test'
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
+let failing = false
 const server = createServer(async (request, response) => {
+  if (failing) return response.writeHead(503).end('caído')
   const path = new URL(request.url, 'http://x').pathname
   const file = path.startsWith('/diorama/') ? path.slice(9) || 'index.html' : ''
   try {
@@ -38,6 +40,9 @@ if (errors.length) problems.push(...errors.map((e) => `manifiesto: ${e.message}`
 const { installabilityErrors } = await session.send('Page.getInstallabilityErrors')
 problems.push(...installabilityErrors.map((e) => `instalación: ${e.errorId}`).filter((e) => !/in-incognito/.test(e)))
 await first.close()
+
+failing = true
+await (await visit()).close()
 
 server.closeAllConnections()
 await new Promise((done) => server.close(done))

@@ -1,6 +1,6 @@
 # DIORAMA — Registro de cambios
 
-## Sin publicar — Etapa 10
+## 1.1.0 — Ampliaciones (2026-12-25)
 
 ### Añadido
 - Web publicada en GitHub Pages, que se actualiza sola con cada subida que supera las pruebas.
@@ -18,6 +18,21 @@
 
 ### Cambiado
 - Los proyectos pasan al formato 4. Los anteriores se convierten al abrirlos y conservan su ecosistema.
+- La campana de la cúpula se abre subiendo recta sobre tres corchos, y la luna del rectangular se corre hacia atrás.
+
+### Corregido
+Hallado en la revisión independiente de esta versión:
+- Una lectura con el año mal escrito dejaba el proyecto guardado sin poder abrirse. Los ya afectados se recuperan.
+- Reiniciar una demostración o un terrario recibido por enlace perdía la fauna y el tamaño de las plantas del primer día.
+- Dos lecturas del mismo minuto se completan en vez de borrarse una a otra.
+- Los CSV con horas AM/PM, zona horaria, decimales entre comillas o columnas de temperatura del suelo se leían mal.
+- El ajuste partía de un sustrato falso si se empezaba a medir días después, y apagaba el humidificador al comparar.
+- Un ajuste calculado con otras lecturas u otra sala se podía aplicar, y el activo podía quedar oculto.
+- Un enlace recibido con un diálogo abierto lo dejaba encima del terrario nuevo; renombrar otro proyecto cambiaba el que se ofrecía.
+- La hiedra no se podía colocar sobre troncos ni piedras.
+- El riego sonaba al volver a un terrario ya regado y no en riegos seguidos.
+- Sin conexión, un cambio solo en la página no llegaba, y un fallo del servidor tapaba la copia guardada.
+- Al arrastrar con el equipo cargado, el elemento se quedaba corto respecto al cursor.
 
 ## 1.0.0 — Bloque 6 (2026-12-24)
 

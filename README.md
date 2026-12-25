@@ -4,7 +4,7 @@ Simulador 3D de ecosistemas en miniatura: un bosque o un desierto bajo cristal q
 
 **[Abrir DIORAMA](https://alejandropd05.github.io/diorama/)**
 
-Versión 1.0.0. Qué hace, qué se ha comprobado y qué no: [informe final](docs/FINAL_REPORT.md).
+Versión 1.1.0. Funciona sin conexión tras la primera visita y se puede instalar. Qué hace, qué se ha comprobado y qué no: [informe final](docs/FINAL_REPORT.md).
 
 ```bash
 npm install
@@ -25,5 +25,7 @@ Requiere Node 22.12 o superior y un navegador con WebGL 2.
 | `scripts/gpu-cost.mjs` | Coste de GPU por partes de la escena |
 | `scripts/load-profile.mjs` | Perfil de la primera carga |
 | `scripts/performance.mjs` | Fotogramas a 1× y 100×, avance de 30 días y memoria de GPU |
+| `scripts/offline.mjs` | Comprueba la compilación con el servidor caído y sin conexión |
+| `scripts/icons.mjs` | Rehace los iconos de la aplicación instalada |
 
 Documentos: [arquitectura](PROJECT_ARCHITECTURE.md) · [modelo ecológico](docs/ECOLOGICAL_MODEL.md) · [decisiones](DECISIONS.md) · [pruebas](TEST_REPORT.md) · [estado](EXECUTION_STATE.md) · [especificación](docs/SPECIFICATION.md)

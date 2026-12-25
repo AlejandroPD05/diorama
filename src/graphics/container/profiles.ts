@@ -316,7 +316,7 @@ export interface LidPose {
   position: readonly [number, number, number]
   /** Giro en torno al eje Z. */
   tilt: number
-  /** Hueco que abre la campana por delante, que ocupa el corcho. */
+  /** Altura a la que queda la campana sobre sus corchos. */
   gap: number
 }
 
@@ -324,15 +324,15 @@ export interface LidPose {
 export const DOME_RIM = 1.478
 
 /**
- * Dónde queda la tapa con una apertura de 0 a 1. La luna del rectangular se corre sobre las paredes; los tapones
- * salen del cuello y se apartan apoyados en el borde; la campana se inclina sobre un corcho.
+ * Dónde queda la tapa con una apertura de 0 a 1. La luna del rectangular se corre hacia atrás, donde no se sale de la vista; los tapones
+ * salen del cuello y se apartan apoyados en el borde; la campana sube recta sobre tres corchos: inclinada, su pared
+ * cortaría el sustrato y las plantas.
  */
 export function lidPose(kind: ContainerKind, opening: number): LidPose {
-  if (kind === 'box') return { position: [-1.75 * opening, 0, 0], tilt: 0, gap: 0 }
+  if (kind === 'box') return { position: [0, 0, -0.95 * opening], tilt: 0, gap: 0 }
   if (kind === 'dome') {
-    const tilt = 0.17 * Math.pow(opening, 0.75)
-    // Giro alrededor del borde izquierdo, no del centro.
-    return { position: [DOME_RIM * (Math.cos(tilt) - 1), DOME_RIM * Math.sin(tilt), 0], tilt, gap: 2 * DOME_RIM * Math.sin(tilt) }
+    const gap = 0.26 * Math.pow(opening, 0.75)
+    return { position: [0, gap, 0], tilt: 0, gap }
   }
   const out = smoothstep(0, 0.3, opening)
   const reach = kind === 'sphere' ? 0.85 : 0.95

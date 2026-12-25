@@ -49,6 +49,13 @@ export function App() {
   const [projectionOpen, setProjectionOpen] = useState(false)
   const [calibrationOpen, setCalibrationOpen] = useState(false)
   const setObserving = useStudio((s) => s.setObserving)
+  // Un enlace puede llevar a la bienvenida con un diálogo abierto: no debe reaparecer sobre otro terrario.
+  useEffect(() => useProjects.subscribe((s, before) => {
+    if (s.screen === before.screen) return
+    setHistoryOpen(false)
+    setProjectionOpen(false)
+    setCalibrationOpen(false)
+  }), [])
   const [shot, setShot] = useState('')
 
   const [ready, setReady] = useState(false)

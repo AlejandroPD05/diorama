@@ -1,14 +1,15 @@
 # DIORAMA — Informe de pruebas
 
-Última ejecución: 2026-12-24, bloque 6 (versión 1.0.0). Windows 11, RTX 3060, Chromium y Firefox de Playwright con GPU.
+Última ejecución: 2026-12-25, versión 1.1.0. Windows 11, RTX 3060, Chromium y Firefox de Playwright con GPU.
 
 | Comprobación | Resultado |
 | --- | --- |
 | `npm run typecheck` y `npm run lint` | Sin errores |
-| `npm test` | 227 de 227 (24 archivos, 21 s) |
-| `npm run test:e2e` | 45 de 45 (1,4 min) |
-| `npm run test:e2e:firefox` | 1 de 1: el recorrido de aceptación completo (56 s) |
-| `npm run build` | Correcto: interfaz 160 kB gzip, escena 316 kB gzip y dos workers de 36 y 5 kB |
+| `npm test` | 278 de 278 (33 archivos, 1 min en dos mitades simultáneas) |
+| `npm run test:e2e` | 63 de 63 (2,1 min) |
+| `npm run test:e2e:firefox` | 1 de 1: el recorrido de aceptación completo (44 s) |
+| `npm run build` | Correcto: interfaz 179 kB gzip, escena 337 kB gzip y tres workers |
+| `node scripts/offline.mjs` | Funciona con el servidor devolviendo 503 y con el servidor apagado; el manifiesto es instalable |
 
 ## Aceptación (§23)
 
@@ -42,6 +43,16 @@
 | Experimentar con temperatura, humedad, luz, riego y nutrientes | `projection.test.ts` (los valores quedan donde se piden y el agua cuadra), `modes.spec.ts` |
 | Las proyecciones salen del motor | `projection.test.ts`: con el mismo plan, proyección y realidad dan plantas e historial idénticos |
 | Se distinguen de lo real y no lo alteran | `modes.spec.ts` compara el ecosistema antes y después; capturas en claro y oscuro |
+
+## Ampliaciones de la 1.1.0
+
+| Ampliación | Prueba |
+| --- | --- |
+| Archivos de proyecto | `projects.spec.ts` (importar en un navegador vacío da un proyecto idéntico), `projects.test.ts` |
+| Fauna, especies y biomas | `fauna.test.ts`, `species.test.ts`, `biomes.test.ts`, `biomes.spec.ts` |
+| Calibración | `calibration-fit.test.ts` recupera los factores de un terrario simulado con ruido; `calibration.test.ts`, `readings.test.ts`, `calibration.spec.ts` |
+| Fotografía, CSV y enlaces | `extras.spec.ts`, `history-csv.test.ts`, `share.test.ts` |
+| Sonido | `ambience.test.ts`, `extras.spec.ts`; el nivel se midió en una grabación interna, nadie lo ha escuchado |
 
 ## Pantallas y accesibilidad
 
@@ -80,6 +91,17 @@
 | Contraste de gráficas y avisos | líneas 7,0:1 y 8,4:1; insignia «Grave» 4,8:1 y 7,2:1 (claro y oscuro) |
 | Contraste del texto (bloque 1) | mínimo 5,6:1 en claro y 6,6:1 en oscuro |
 | Pérdida y recuperación del contexto WebGL | la escena vuelve sin errores |
+
+Repetido en la 1.1.0, en la demostración tropical con fauna: 60 fotogramas por segundo a 1× y 100× (p99 de 16,8 ms, sin tareas largas), 30 días en 3,5 s, 57 llamadas y 1,33 M de triángulos, y 35 geometrías antes y después de 12 cambios de recipiente.
+
+## Revisión independiente de la 1.1.0
+
+Tres revisores (modelo, interfaz, gráficos) y un verificador. 22 hallazgos: 21 reales, dos de ellos repetidos, y 1 sin efecto visible. Todos están corregidos.
+
+- Con prueba automática: año mal escrito, lecturas del mismo minuto, columnas, horas y comillas del CSV, sustrato medido más tarde, humedad mantenida, fauna y tamaños al reiniciar, ajuste caducado, ajuste activo oculto, diálogo abierto al llegar un enlace, foco en la calibración, proyecto renombrado con un enlace pendiente, sonido del riego, hiedra y servidor caído.
+- Revisado en capturas: tapas de la cúpula y del rectangular.
+- Sin prueba propia: huella de `index.html` en la versión sin conexión y animales al estrechar el recipiente.
+- Encontrado al repetir la aceptación casi cincuenta veces: lo arrastrado se quedaba corto con el equipo cargado (tiene prueba, y falla sin el arreglo), y tres comprobaciones de la propia prueba dependían del azar.
 
 ## Revisión independiente del bloque 6
 
@@ -121,4 +143,5 @@ Tres revisores (datos, edición, interfaz) y un verificador señalaron 18 candid
 - Un dispositivo táctil real: los toques están emulados. Recorrer las gráficas con el dedo.
 - La aplicación con un lector de pantalla.
 - Otras tarjetas, gráficos integrados, móviles y Safari. En Firefox, solo el recorrido de aceptación.
-- La exactitud del modelo frente a un terrario real: sus parámetros son verosímiles, no calibrados.
+- La exactitud del modelo frente a un terrario real: sus parámetros son verosímiles, no medidos. La calibración se ha probado con lecturas simuladas, no con un termohigrómetro.
+- El sonido ambiental, escuchado por una persona.

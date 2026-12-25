@@ -259,3 +259,20 @@ test('lo que tapa el terreno no se selecciona', async ({ page }) => {
   await page.waitForTimeout(200)
   await expect(panel).toBeHidden()
 })
+
+test('lo arrastrado sigue al cursor aunque el movimiento llegue de golpe', async ({ page }) => {
+  await open(page)
+  await stage(page, [{ id: 'r', category: 'rock', variant: 'boulder', x: 0, z: 0 }])
+  await clickAt(page, 0, 0, 0.1)
+  await expect(page.getByRole('heading', { name: 'Elemento seleccionado' })).toBeVisible()
+  const from = await at(page, 0, 0, 0.1)
+  const to = await at(page, 0.6, 0, 0.1)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  // Un solo salto para todo el recorrido y otro mínimo: antes, el primero se perdía.
+  await page.mouse.move(to.x, to.y)
+  await page.mouse.move(to.x + 1, to.y)
+  await page.waitForTimeout(100)
+  await page.mouse.up()
+  await expect.poll(async () => (await elements(page))[0]!.x).toBeGreaterThan(0.5)
+})

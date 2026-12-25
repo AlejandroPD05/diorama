@@ -119,3 +119,45 @@ test('la guía no pisa la barra de herramientas en ningún ancho de escritorio',
     expect.soft(guide.x + guide.width < bar.x || guide.y >= bar.y + bar.height, `a ${width} px`).toBe(true)
   }
 })
+
+test('un enlace que llega con el historial abierto no lo deja encima del terrario nuevo', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Proyectos' }).click()
+  await page.getByRole('button', { name: 'Compartir Bosque tropical con un enlace' }).click()
+  const link = await page.getByLabel('Enlace para compartir').inputValue()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Historial' }).click()
+  await expect(page.getByRole('dialog', { name: /Historial/ })).toBeVisible()
+  await page.evaluate((hash) => { location.hash = hash }, new URL(link).hash)
+  await page.getByRole('button', { name: /Abrir Bosque tropical/ }).click()
+  await expect(page.getByRole('button', { name: 'Observar' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('las gotas suenan una vez por riego, y no al volver a un terrario ya regado', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = class extends window.AudioContext {}
+    Object.assign(window, { __poured: [] })
+  })
+  await open(page)
+  await page.evaluate(async () => {
+    const { AmbiencePlayer } = (await import(/* @vite-ignore */ '/src/audio/player.ts' as string)) as { AmbiencePlayer: { prototype: { shower(l: number): void } } }
+    AmbiencePlayer.prototype.shower = (l) => { (window as unknown as { __poured: number[] }).__poured.push(l) }
+  })
+  const poured = () => page.evaluate(() => (window as unknown as { __poured: number[] }).__poured.reduce((a, b) => a + b, 0))
+  const water = (liters: number) => page.evaluate(async (l) => {
+    const { useStudio } = (await import(/* @vite-ignore */ '/src/state/studio.ts' as string)) as { useStudio: { getState(): { act(a: object): void } } }
+    useStudio.getState().act({ type: 'water', liters: l })
+  }, liters)
+  await page.getByRole('button', { name: 'Sonido ambiental' }).click()
+  await page.waitForTimeout(600)
+  await water(0.1)
+  await expect.poll(poured).toBeCloseTo(0.1)
+  await water(0.2)
+  await expect.poll(poured).toBeCloseTo(0.3)
+  await page.getByRole('button', { name: 'Proyectos' }).click()
+  await page.getByRole('button', { name: 'Nuevo', exact: true }).click()
+  await page.getByRole('button', { name: /Continuar con/ }).click()
+  await page.waitForTimeout(1200)
+  expect(await poured()).toBeCloseTo(0.3)
+})

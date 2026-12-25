@@ -56,44 +56,43 @@ export function readiness(readings: readonly Reading[]): Readiness {
 }
 
 const withFactors = (design: DioramaDesign, factors: CalibrationFactors): DioramaDesign => ({
-  ...design, environment: { ...design.environment, heldHumidity: null },
+  ...design,
   calibration: { readings: [], fit: { factors, before: { temperature: null, humidity: null, soil: null }, after: { temperature: null, humidity: null, soil: null }, readings: 0 } },
 })
 
-/** Copia del ecosistema llevada a la hora y a los valores de las primeras mediciones de cada magnitud. */
-function startFrom(eco: EcoState, design: DioramaDesign, readings: readonly Reading[]): EcoState {
+/** Copia del ecosistema llevada a la hora de la primera lectura. */
+function startFrom(eco: EcoState, readings: readonly Reading[]): EcoState {
   const state = structuredClone(eco)
-  const grid = gridFor(design)
-  const first = (m: Magnitude) => readings.find((r) => r[m] !== null)?.[m] ?? null
   const minute = Math.round(readings[0]!.minutes / STEP_MINUTES) * STEP_MINUTES
   state.minutes = minute % MINUTES_PER_DAY
   // El registro no hace falta y encarece cada copia.
   state.events = []
   for (const key of Object.keys(state.history) as (keyof EcoState['history'])[]) state.history[key] = []
-  const temperature = first('temperature')
-  if (temperature !== null) {
-    const shift = temperature - state.air.temperature
-    state.air.temperature = temperature
-    state.glassTemperature += shift
-    for (const c of grid.active) state.cells.temperature[c]! += shift
-  }
-  const humidity = first('humidity')
-  if (humidity !== null) state.air.humidity = humidity
-  state.air.vapor = state.air.humidity * vaporCapacity(grid.airVolume, state.air.temperature) * saturationPressure(state.air.temperature)
-  const soil = first('soil')
-  if (soil !== null) {
-    let sum = 0
-    for (const c of grid.active) sum += saturation(state.cells.soilWater[c]!, grid.capacity[c]!)
-    const mean = sum / grid.active.length
-    for (const c of grid.active) state.cells.soilWater[c] = mean > 0.01 ? state.cells.soilWater[c]! * (soil / mean) : grid.capacity[c]! * soil
-  }
   return state
 }
 
-/** Recorre las lecturas con unos factores. `visit` recibe lo que calcula el modelo en el momento de cada una. */
-function replay(eco: EcoState, base: DioramaDesign, readings: readonly Reading[], factors: CalibrationFactors, visit: (r: Reading, model: Record<Magnitude, number>) => void, curve?: Curve): void {
+/** Pone en el modelo el valor medido de una magnitud. Se hace una vez, en su primera medición: desde ahí se compara. */
+function anchor(state: EcoState, design: DioramaDesign, m: Magnitude, value: number): void {
+  const grid = gridFor(design)
+  if (m === 'temperature') {
+    const shift = value - state.air.temperature
+    state.air.temperature = value
+    state.glassTemperature += shift
+    for (const c of grid.active) state.cells.temperature[c]! += shift
+  } else if (m === 'humidity') state.air.humidity = value
+  if (m !== 'soil') state.air.vapor = state.air.humidity * vaporCapacity(grid.airVolume, state.air.temperature) * saturationPressure(state.air.temperature)
+  else {
+    let sum = 0
+    for (const c of grid.active) sum += saturation(state.cells.soilWater[c]!, grid.capacity[c]!)
+    const mean = sum / grid.active.length
+    for (const c of grid.active) state.cells.soilWater[c] = mean > 0.01 ? state.cells.soilWater[c]! * (value / mean) : grid.capacity[c]! * value
+  }
+}
+
+/** Recorre las lecturas con unos factores. `visit` recibe cada medición y lo que calcula el modelo en ese momento. */
+function replay(eco: EcoState, base: DioramaDesign, readings: readonly Reading[], factors: CalibrationFactors, visit: (m: Magnitude, measured: number, model: number) => void, curve?: Curve): void {
   const design = withFactors(base, factors)
-  const state = startFrom(eco, design, readings)
+  const state = startFrom(eco, readings)
   const origin = readings[0]!.minutes
   const model = (): Record<Magnitude, number> => {
     const s = summarize(state, design)
@@ -106,8 +105,8 @@ function replay(eco: EcoState, base: DioramaDesign, readings: readonly Reading[]
     curve.minutes.push(origin + elapsed)
     for (const m of MAGNITUDES) curve[m].push(now[m])
   }
-  sample()
-  readings.forEach((r, i) => {
+  const anchored = new Set<Magnitude>()
+  readings.forEach((r) => {
     const target = Math.round((r.minutes - origin) / STEP_MINUTES) * STEP_MINUTES
     while (elapsed < target) {
       const leg = curve ? Math.min(60 - (elapsed % 60), target - elapsed) : target - elapsed
@@ -115,23 +114,29 @@ function replay(eco: EcoState, base: DioramaDesign, readings: readonly Reading[]
       elapsed += leg
       if (elapsed % 60 === 0) sample()
     }
-    // La primera es el punto de partida: el modelo la acierta por construcción.
-    if (i > 0) visit(r, model())
+    const now = model()
+    for (const m of MAGNITUDES) {
+      const value = r[m]
+      if (value === null) continue
+      // La primera de cada magnitud es su punto de partida: no cuenta como acierto ni como error.
+      if (anchored.has(m)) visit(m, value, now[m])
+      else {
+        anchored.add(m)
+        anchor(state, design, m, value)
+      }
+    }
+    if (elapsed === 0 && curve?.minutes.length === 0) sample()
     if (r.water) applyEcoAction(state, design, { type: 'water', liters: r.water })
   })
 }
 
 function errorsOf(eco: EcoState, design: DioramaDesign, readings: readonly Reading[], factors: CalibrationFactors, curve?: Curve): { mean: CalibrationError; loss: number } {
   const total = { temperature: 0, humidity: 0, soil: 0 }, squares = { ...total }, count = { ...total }
-  replay(eco, design, readings, factors, (r, model) => {
-    for (const m of MAGNITUDES) {
-      const value = r[m]
-      if (value === null) continue
-      const d = Math.abs(model[m] - value)
-      total[m] += d
-      squares[m] += (d / SCALE[m]) ** 2
-      count[m]++
-    }
+  replay(eco, design, readings, factors, (m, value, model) => {
+    const d = Math.abs(model - value)
+    total[m] += d
+    squares[m] += (d / SCALE[m]) ** 2
+    count[m]++
   }, curve)
   const mean = { temperature: null, humidity: null, soil: null } as CalibrationError
   let loss = 0
@@ -142,6 +147,9 @@ function errorsOf(eco: EcoState, design: DioramaDesign, readings: readonly Readi
   }
   return { mean, loss }
 }
+
+/** Por debajo, el modelo falla menos de lo que aprecia un termohigrómetro: afinar más sería ajustar el redondeo. */
+const NOISE = 0.01
 
 /** Los factores se buscan en logaritmos: duplicar y reducir a la mitad cuentan lo mismo. */
 const toSearch = (f: CalibrationFactors) => FACTOR_IDS.map((id) => (id === 'roomOffset' ? f[id] : Math.log(f[id])))
@@ -188,5 +196,5 @@ export function calibrate(eco: EcoState, design: DioramaDesign, all: readonly Re
   const curves = { before: emptyCurve(), after: emptyCurve() }
   const before = errorsOf(eco, design, readings, NEUTRAL, curves.before)
   const after = errorsOf(eco, design, readings, factors, curves.after)
-  return { factors, before: before.mean, after: after.mean, readings: readings.filter(measures).length, useless: lowest > neutral * 0.97, curves }
+  return { factors, before: before.mean, after: after.mean, readings: readings.filter(measures).length, useless: neutral < NOISE || lowest > neutral * 0.97, curves }
 }

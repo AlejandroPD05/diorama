@@ -18,8 +18,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return
   if (request.mode === 'navigate') {
-    // La página, siempre la última que haya; sin red, la guardada.
-    event.respondWith(fetch(request).catch(async () => (await caches.match('./', { cacheName: CACHE })) ?? Response.error()))
+    // La página, siempre la última que haya; sin red o con el servidor caído, la guardada.
+    const saved = () => caches.match('./', { cacheName: CACHE })
+    event.respondWith(fetch(request).then(
+      async (response) => (response.status < 500 ? response : ((await saved()) ?? response)),
+      async () => (await saved()) ?? Response.error(),
+    ))
     return
   }
   // Los demás llevan su huella en el nombre: si está guardado, es el mismo.

@@ -22,6 +22,8 @@ export function offline(): Plugin {
         hash.update(f).update(item.type === 'chunk' ? item.code : item.source)
       }
       for (const f of pub) hash.update(f).update(await readFile(`public/${f}`))
+      // La página se emite después que esto: cuenta su original.
+      hash.update(await readFile('index.html'))
       const template = await readFile(new URL('./sw.template.js', import.meta.url), 'utf8')
       const source = template.replace("'__VERSION__'", JSON.stringify(hash.digest('hex').slice(0, 12))).replace("'__FILES__'", JSON.stringify(['./', ...files]))
       this.emitFile({ type: 'asset', fileName: 'sw.js', source })

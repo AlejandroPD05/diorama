@@ -1,9 +1,11 @@
 import { BIOME_IDS } from '@/domain/biomes'
-import { type Calibration, type CalibrationError, type CalibrationFactors, FACTOR_IDS, FACTOR_RANGE, MAGNITUDES, MAX_READINGS, type Reading } from '@/domain/calibration'
+import { type Calibration, type CalibrationError, type CalibrationFactors, type CalibrationFit, FACTOR_IDS, FACTOR_RANGE, MAGNITUDES, MAX_READINGS, type Reading } from '@/domain/calibration'
 import { CATALOG } from '@/domain/catalog'
 import { CONTAINERS } from '@/domain/containers'
+import { FAUNA_IDS, type FaunaId } from '@/domain/fauna'
+import { isPlausible } from '@/domain/readings'
 import { SPECIES } from '@/domain/species'
-import type { ContainerKind, DioramaDesign, DioramaElement, PlantSpeciesId, SubstrateMaterial } from '@/domain/types'
+import { type ContainerKind, type DioramaDesign, type DioramaElement, isPlant, type PlantSpeciesId, type SubstrateMaterial } from '@/domain/types'
 import { createEcoState, reviewDiagnoses } from '@/ecology'
 import { createHistory } from '@/ecology/history'
 import { type EcoCells, type EcoState, HISTORY_CAPACITY, HISTORY_KEYS, SEVERITIES, STRESS_FACTORS, SYSTEM_DIAGNOSES } from '@/ecology/types'
@@ -18,6 +20,9 @@ export type Mode = (typeof PROJECT_MODES)[number]
 export const DEFAULT_VIEW_HOUR = 12
 
 export const PROJECT_SPEEDS = [1, 5, 20, 100] as const
+
+/** Habitantes del primer día: tamaño de las plantas que no partieron de `plantSize` y fauna. */
+export interface EcoStart { sizes: Record<string, number>; fauna: Record<FaunaId, number> }
 
 /** Un proyecto tal como se guarda. Cualquier cambio de forma exige subir PROJECT_VERSION y añadir su migración. */
 export interface Project {
@@ -35,6 +40,8 @@ export interface Project {
   viewHour: number
   /** Tamaño con el que arrancan las plantas al reiniciar el ecosistema. */
   plantSize: number
+  /** Con qué más empezó, si no fue de cero: lo necesita reiniciar. */
+  start?: EcoStart
   clock: { speed: (typeof PROJECT_SPEEDS)[number]; paused: boolean; queuedMinutes: number }
   design: DioramaDesign
   eco: EcoState
@@ -102,6 +109,7 @@ export function parseProject(source: string): ParseResult {
     const outdated = raw.version !== PROJECT_VERSION
     const design = readDesign(data.design)
     const plantSize = number(data.plantSize, 'plantSize', 0.05, 1)
+    const start = attempt(() => readStart(data.start)) ?? undefined
     const clock = record(data.clock, 'clock')
     let eco: EcoState
     let ecoReset = false
@@ -110,7 +118,7 @@ export function parseProject(source: string): ParseResult {
       if (outdated) reviewDiagnoses(eco, design)
     } catch {
       // Lo que ha construido el usuario vale más que la simulación: se conserva y el ecosistema empieza de nuevo.
-      eco = createEcoState(design, { startMinutes: START_MINUTES, plantSize })
+      eco = firstDay(design, plantSize, start)
       ecoReset = true
     }
     return {
@@ -118,7 +126,7 @@ export function parseProject(source: string): ParseResult {
       project: {
         format: 'diorama', version: PROJECT_VERSION, id: text(data.id, 'id'), name: text(data.name, 'name'),
         createdAt: number(data.createdAt, 'createdAt', 0), updatedAt: number(data.updatedAt, 'updatedAt', 0), revision: number(data.revision, 'revision', 0),
-        origin: oneOf(data.origin, ['new', 'demo'] as const, 'origin'), plantSize,
+        origin: oneOf(data.origin, ['new', 'demo'] as const, 'origin'), plantSize, ...(start ? { start } : {}),
         mode: oneOf(data.mode, PROJECT_MODES, 'mode'), viewHour: number(data.viewHour, 'viewHour', 0, 24),
         clock: {
           speed: oneOf(clock.speed, PROJECT_SPEEDS, 'clock.speed'), paused: flag(clock.paused, 'clock.paused'),
@@ -133,12 +141,30 @@ export function parseProject(source: string): ParseResult {
   }
 }
 
+function readStart(value: unknown): EcoStart {
+  const s = record(value, 'start')
+  const sizes = record(s.sizes, 'start.sizes')
+  const fauna = record(s.fauna, 'start.fauna')
+  return {
+    sizes: Object.fromEntries(Object.keys(sizes).map((id) => [id, number(sizes[id], 'start.sizes', 0, 1)])),
+    fauna: Object.fromEntries(FAUNA_IDS.map((id) => [id, number(fauna[id], `start.fauna.${id}`, 0, MAX_FAUNA)])) as Record<FaunaId, number>,
+  }
+}
+
+/** El ecosistema de un diseño en su primer día. */
+export function firstDay(design: DioramaDesign, plantSize: number, start?: EcoStart): EcoState {
+  const sizes = Object.fromEntries(design.elements.filter(isPlant).map((e) => [e.id, start && Object.hasOwn(start.sizes, e.id) ? start.sizes[e.id]! : plantSize]))
+  return createEcoState(design, { startMinutes: START_MINUTES, plantSize: sizes, fauna: start?.fauna })
+}
+
 /** Hora a la que empieza un ecosistema: las nueve de la mañana del primer día. */
 export const START_MINUTES = 9 * 60
 
 const VARIANTS = new Map<unknown, DioramaElement['category']>(CATALOG.map((i) => [i.id, i.category]))
 const MATERIALS: readonly SubstrateMaterial[] = ['gravel', 'sand', 'organic', 'soil']
 const MAX_COORDINATE = 10
+/** Individuos de cada grupo: muy por encima de lo que sostiene el recipiente mayor. */
+export const MAX_FAUNA = 100_000
 
 function readDesign(value: unknown): DioramaDesign {
   const d = record(value, 'design')
@@ -173,32 +199,38 @@ function readDesign(value: unknown): DioramaDesign {
   }
 }
 
+/** Para lo que no vale un terrario entero: si no se entiende se deja fuera, y el proyecto se abre. */
+const attempt = <T>(read: () => T): T | null => {
+  try {
+    return read()
+  } catch {
+    return null
+  }
+}
+
 function readCalibration(value: unknown): Calibration {
   const c = record(value, 'design.calibration')
-  const items = list(c.readings, 'calibration.readings')
-  if (items.length > MAX_READINGS) throw new InvalidData('calibration.readings: demasiadas')
-  const maybe = (v: unknown, path: string, low: number, high: number) => (v === null ? null : number(v, path, low, high))
-  const readings = items.map((item, i): Reading => {
-    const path = `calibration.readings[${i}]`
-    const r = record(item, path)
-    return {
-      minutes: number(r.minutes, `${path}.minutes`, 0), temperature: maybe(r.temperature, `${path}.temperature`, -40, 80),
-      humidity: maybe(r.humidity, `${path}.humidity`, 0, 1), soil: maybe(r.soil, `${path}.soil`, 0, 1.5), water: maybe(r.water, `${path}.water`, 0, 50),
-    }
-  })
-  if (c.fit === null) return { readings, fit: null }
-  const fit = record(c.fit, 'calibration.fit')
+  const items = (attempt(() => list(c.readings, 'calibration.readings')) ?? []).slice(-MAX_READINGS)
+  const readings = items.flatMap((item) => attempt((): Reading => {
+    const r = record(item, 'lectura')
+    const value = (v: unknown) => maybe(v, 'lectura', -100, 1000)
+    return { minutes: number(r.minutes, 'lectura'), temperature: value(r.temperature), humidity: value(r.humidity), soil: value(r.soil), water: value(r.water) }
+  }) ?? []).filter(isPlausible)
+  return { readings, fit: c.fit === null ? null : attempt(() => readFit(c.fit)) }
+}
+
+const maybe = (v: unknown, path: string, low: number, high: number) => (v === null ? null : number(v, path, low, high))
+
+function readFit(value: unknown): CalibrationFit {
+  const fit = record(value, 'calibration.fit')
   const factors = record(fit.factors, 'calibration.fit.factors')
   const error = (v: unknown, path: string) => {
     const e = record(v, path)
     return Object.fromEntries(MAGNITUDES.map((m) => [m, maybe(e[m], `${path}.${m}`, 0, 1000)])) as CalibrationError
   }
   return {
-    readings,
-    fit: {
-      factors: Object.fromEntries(FACTOR_IDS.map((id) => [id, number(factors[id], `calibration.fit.factors.${id}`, ...FACTOR_RANGE[id])])) as unknown as CalibrationFactors,
-      before: error(fit.before, 'calibration.fit.before'), after: error(fit.after, 'calibration.fit.after'), readings: number(fit.readings, 'calibration.fit.readings', 0),
-    },
+    factors: Object.fromEntries(FACTOR_IDS.map((id) => [id, number(factors[id], `calibration.fit.factors.${id}`, ...FACTOR_RANGE[id])])) as unknown as CalibrationFactors,
+    before: error(fit.before, 'calibration.fit.before'), after: error(fit.after, 'calibration.fit.after'), readings: number(fit.readings, 'calibration.fit.readings', 0),
   }
 }
 

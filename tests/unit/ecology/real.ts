@@ -10,9 +10,9 @@ export const design: DioramaDesign = { ...base, environment: { ...base.environme
 export const ORIGIN = 20_000 * DAY
 
 /** Terrario «real»: el mismo modelo con otros factores, medido cada seis horas y con el ruido de un termohigrómetro. */
-export function measure(factors: CalibrationFactors, days: number, noise = 0): Reading[] {
+export function measure(factors: CalibrationFactors, days: number, noise = 0, from = design): Reading[] {
   const none = { temperature: null, humidity: null, soil: null }
-  const real: DioramaDesign = { ...design, calibration: { readings: [], fit: { factors, before: none, after: none, readings: 0 } } }
+  const real: DioramaDesign = { ...from, calibration: { readings: [], fit: { factors, before: none, after: none, readings: 0 } } }
   const state = createEcoState(real, { startMinutes: 480, plantSize: DEMO_PLANT_SIZE })
   const rng = createRng(7)
   const readings: Reading[] = []

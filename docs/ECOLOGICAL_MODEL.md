@@ -296,9 +296,9 @@ Plazo de 1 a 30 días.
 | `leakage` | Multiplica la apertura efectiva: `(apertura + 0,005) · f − 0,005` | 1 | 0,1–40 |
 | `roomOffset` | Se suma a la temperatura de la sala | 0 °C | ±6 °C |
 
-Una copia del ecosistema se lleva a la hora y a los valores de las primeras mediciones y recorre las lecturas, riegos incluidos. El error de cada magnitud es la media cuadrática en unidades de 1 °C y 5 puntos de humedad; se suma una penalización de 0,03 por el cuadrado de lo que se aparta cada factor (en logaritmos). La búsqueda mueve los factores uno a uno, y evaporación y fugas también juntas, agrandando el paso si mejora y reduciéndolo si no. Es determinista y se hace en un hilo aparte.
+Una copia del ecosistema se lleva a la hora de la primera lectura y las recorre todas, riegos incluidos, con las condiciones actuales del terrario (también la humedad del aire, si se mantiene fija). Al llegar a la primera medición de cada magnitud se pone en el modelo ese valor: desde ahí se compara. El error de cada magnitud es la media cuadrática en unidades de 1 °C y 5 puntos de humedad; se suma una penalización de 0,03 por el cuadrado de lo que se aparta cada factor (en logaritmos). La búsqueda mueve los factores uno a uno, y evaporación y fugas también juntas, agrandando el paso si mejora y reduciéndolo si no. Es determinista y se hace en un hilo aparte.
 
-Hacen falta seis mediciones que abarquen un día; se usan como mucho las tres últimas semanas. Si la mejora no llega al 3 %, se dice y no se ofrece aplicarla. Evaporación y fugas son difíciles de separar sin lecturas del sustrato o con la tapa cerrada: el ajuste puede acertar en las gráficas repartiendo el efecto de otra forma. La primera lectura es el punto de partida y no cuenta en el error.
+Hacen falta seis mediciones que abarquen un día; se usan como mucho las tres últimas semanas. Si la mejora no llega al 3 %, o si el modelo ya fallaba menos de lo que aprecia un termohigrómetro (0,1 °C y medio punto de humedad), se dice y no se ofrece aplicarla. Evaporación y fugas son difíciles de separar sin lecturas del sustrato o con la tapa cerrada: el ajuste puede acertar en las gráficas repartiendo el efecto de otra forma. La primera medición de cada magnitud no cuenta en el error.
 
 ## 11. Límites conocidos
 

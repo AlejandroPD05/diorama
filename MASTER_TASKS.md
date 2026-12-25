@@ -135,4 +135,4 @@ Pedidas por el usuario: publicar, hacer todas las ampliaciones mencionadas en el
 | E10-9 | Instalable y utilizable sin conexión | P2 | E10-1 | VALIDADA | Tras la primera visita, abre sin red |
 | E10-10 | Sonido ambiental opcional ligado al ecosistema | P3 | E4 | VALIDADA | Apagado por defecto; cambia con la hora, el agua y la fauna |
 | E10-11 | Compartir un terrario con un enlace | P2 | E10-2 | VALIDADA | El enlace reproduce el diseño en otro navegador |
-| E10-12 | Revisión independiente y correcciones | P1 | Todas | PENDIENTE | Hallazgos corregidos con prueba o descartados con motivo |
+| E10-12 | Revisión independiente y correcciones | P1 | Todas | VALIDADA | Hallazgos corregidos con prueba o descartados con motivo |

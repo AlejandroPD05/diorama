@@ -32,10 +32,11 @@ function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: Pr
 
   if (pending) {
     const removing = pending === 'remove'
+    const hadFauna = Object.values(project?.start?.fauna ?? {}).some((n) => n > 0)
     return (
       <li className="grid gap-3 border-t border-line px-5 py-4 first:border-t-0">
         <p>
-          {removing ? <>¿Eliminar <strong>{title}</strong>? No se puede deshacer.</> : <>¿Reiniciar <strong>{title}</strong>? El terrario se queda como lo has construido, pero el ecosistema vuelve al día 1. No se puede deshacer.</>}
+          {removing ? <>¿Eliminar <strong>{title}</strong>? No se puede deshacer.</> : <>¿Reiniciar <strong>{title}</strong>? El terrario se queda como lo has construido, pero el ecosistema vuelve al día 1{hadFauna ? ', con las plantas y la fauna con las que empezó' : ', sin la fauna que se haya soltado'}. No se puede deshacer.</>}
         </p>
         <div className="flex gap-2">
           <button type="button" autoFocus className={button} onClick={() => { onAsk(null); onRefocus(pending) }}>Cancelar</button>

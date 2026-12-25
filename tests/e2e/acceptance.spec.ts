@@ -55,7 +55,11 @@ test('los veinte pasos de aceptación', async ({ page, context }, info) => {
     const before = await rock()
     await clickAt(page, before.x, before.z, 0.1)
     await expect(page.getByRole('heading', { name: 'Elemento seleccionado' })).toBeVisible()
-    await drag(page, await at(page, before.x, before.z, 0.1), await at(page, 0.5, -0.12, 0.1))
+    // La roca nace con un giro al azar y su tirador puede quedar delante: se agarra por donde se ve la roca.
+    const centre = await at(page, before.x, before.z, 0.1)
+    const goal = await at(page, 0.5, -0.12, 0.1)
+    const shift = await page.evaluate(({ x, y }) => [0, -24, 24].find((d) => document.elementFromPoint(x + d, y)?.tagName === 'CANVAS'), centre)
+    await drag(page, { x: centre.x + shift!, y: centre.y }, { x: goal.x + shift!, y: goal.y })
     await expect.poll(async () => (await rock()).z).toBeLessThan(before.z - 0.1)
     await panel.getByRole('slider', { name: 'Giro' }).press('PageUp')
     await panel.getByRole('slider', { name: 'Tamaño' }).press('ArrowRight')
@@ -105,14 +109,15 @@ test('los veinte pasos de aceptación', async ({ page, context }, info) => {
       await page.getByRole('button', { name: '+7 días' }).click()
       await day(n)
     }
-    expect(Object.values((await eco(page)).plants).some((p) => !p.alive)).toBe(true)
+    // El rótulo llega al día 22 antes de que termine el salto: la última planta puede caer en sus últimas horas.
+    await expect.poll(async () => Object.values((await eco(page)).plants).some((p) => !p.alive)).toBe(true)
     await expect(panel.locator('[data-diagnosis=decomposing]')).toBeVisible()
     await shot('15 deterioro')
   })
 
   await test.step('16. Consultar diagnósticos y gráficos', async () => {
     await panel.locator('[data-diagnosis=decomposing] summary').click()
-    await expect(panel.locator('[data-diagnosis=decomposing]').getByRole('button', { name: 'Ver una de ellas' })).toBeVisible()
+    await expect(panel.locator('[data-diagnosis=decomposing]').getByRole('button', { name: /^Ver (la planta|una de ellas)$/ })).toBeVisible()
     await page.getByRole('button', { name: 'Historial' }).click()
     const history = page.getByRole('dialog', { name: 'Historial' })
     await history.getByRole('button', { name: '30 días' }).click()

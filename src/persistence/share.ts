@@ -1,7 +1,7 @@
 import { FAUNA_IDS, type FaunaId } from '@/domain/fauna'
 import { type DioramaDesign, isPlant } from '@/domain/types'
 import type { EcoState } from '@/ecology'
-import { type Mode, readSharedDesign, PROJECT_MODES } from './project'
+import { MAX_FAUNA, type Mode, readSharedDesign, PROJECT_MODES } from './project'
 
 /** Lo que viaja en un enlace: el terrario y el tamaño de sus habitantes, no su historia. */
 export interface SharedTerrarium {
@@ -103,7 +103,7 @@ export async function unpackTerrarium(hash: string): Promise<SharedTerrarium> {
     sizes: Object.fromEntries(clean.elements.filter((e) => isPlant(e)).map((e) => [e.id, share(Object.hasOwn(sizes, e.id) ? sizes[e.id] : undefined, plantSize)])),
     fauna: Object.fromEntries(FAUNA_IDS.map((id) => {
       const n = fauna[id]
-      return [id, typeof n === 'number' && n >= 0 && n <= 100_000 ? n : 0]
+      return [id, typeof n === 'number' && n >= 0 && n <= MAX_FAUNA ? n : 0]
     })) as Record<FaunaId, number>,
   }
 }

@@ -21,7 +21,7 @@ interface Drag {
   startX: number
   startY: number
   moved: boolean
-  /** Punto del terreno bajo el cursor al empezar: evita que el elemento salte hasta él. */
+  /** Punto del terreno bajo el cursor al pulsar: evita que el elemento salte hasta él. Null si detrás no hay terreno. */
   grab: { x: number; z: number; elementX: number; elementZ: number } | null
 }
 
@@ -160,7 +160,11 @@ export function useSceneEditing() {
         // Solo se arrastra lo ya seleccionado: así orbitar sobre las plantas nunca las mueve por error.
         if (!id || id !== useEditor.getState().selectedId) return
         setOrbitEnabled(get, false)
-        drag.current = { id, startX: e.nativeEvent.clientX, startY: e.nativeEvent.clientY, moved: false, grab: null }
+        const element = useStudio.getState().design.elements.find((x) => x.id === id)
+        // Se mira al pulsar: con el equipo cargado, el primer movimiento que llega puede ser ya muy largo.
+        const ground = e.intersections.find((hit) => hit.object.name === 'terrain-top')?.point
+        const grab = element && ground ? { x: ground.x, z: ground.z, elementX: element.x, elementZ: element.z } : null
+        drag.current = { id, startX: e.nativeEvent.clientX, startY: e.nativeEvent.clientY, moved: false, grab }
       },
       onPointerMove: (e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation()

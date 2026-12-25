@@ -6,13 +6,15 @@ React 19 · TypeScript 6 estricto · Vite 8 · Three 0.187 · React Three Fiber 
 
 ```
 core/      azar con semilla, ruido, interpolación           sin dependencias
-domain/    tipos, recipientes, relieve, especies, demo      → core
+domain/    tipos, recipientes, relieve, especies, biomas,   → core
+           lecturas reales
+audio/     qué suena según el terrario y su síntesis        → core, domain, ecology
 ecology/   motor ecológico: funciones puras sobre EcoState  → core, domain
-state/     reloj, almacenes Zustand, proyectos, guía        → ecology, domain, persistence
+state/     reloj, almacenes Zustand, proyectos, guía        → ecology, domain, persistence, audio
 graphics/  escena R3F: container, terrain, water,           → domain, lectura de EcoState
            lighting, elements, shared
 ui/, app/  interfaz y composición                           → state
-persistence/  formato versionado y almacén                  → ecology, domain
+persistence/  formato versionado, almacén y enlaces         → ecology, domain
 ```
 
 ESLint impide que `core`, `domain` y `ecology` importen React, Three, Zustand o capas superiores, y que usen `Math.random`.
@@ -84,7 +86,24 @@ Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agu
 - `useStudio.changes` sube con cada decisión del usuario; el paso del tiempo se detecta comparando `eco.minutes`.
 - `state/guide.ts`: pasos de la guía, cada uno con su condición sobre el estado real.
 
-Cambiar el formato: subir `PROJECT_VERSION` y añadir en `MIGRATIONS` el paso desde la versión anterior.
+Cambiar el formato: subir `PROJECT_VERSION` y añadir en `MIGRATIONS` el paso desde la versión anterior. Un campo opcional nuevo no lo necesita: basta con validarlo en `readDesign`, como `biome` y `calibration`. `start` guarda la fauna y los tamaños del primer día; `firstDay` lo reconstruye al crear, reiniciar o recuperar un ecosistema dañado.
+
+- `persistence/share.ts`: un terrario comprimido en la parte del enlace que va tras `#`. Cambiar su forma exige subir su propia `VERSION`. `useProjects.receive` lo lee y la bienvenida lo ofrece.
+
+## Biomas y fauna
+
+- `domain/biomes.ts`: capas, ambiente, especies y demostración de cada bioma. `biomeOf(design)` lo da siempre.
+- `ecology/fauna.ts`: poblaciones por celda. `graphics/elements/ground/` dibuja una muestra de ellas.
+
+## Calibración
+
+`domain/readings.ts` lee y escribe el CSV; `ecology/calibration.ts` busca los factores en `state/calibration.worker.ts`; `design.calibration.fit` los guarda y `gridFor(design).factors` los lleva a `climate.ts`. Los valores neutros dejan el motor exactamente igual.
+
+## Sonido, fotografía y uso sin conexión
+
+- `audio/ambience.ts` traduce el estado a niveles, sin Web Audio; `audio/player.ts` los sintetiza; `state/sound.ts` los une cada 200 ms.
+- `SceneHandle.photograph` redibuja la vista a 3840 px en el mismo lienzo y lo devuelve a su resolución antes de que el navegador pinte.
+- `scripts/offline-plugin.ts` completa `sw.template.js` con los archivos de cada compilación. En desarrollo no se registra. `node scripts/offline.mjs` lo comprueba con el servidor apagado.
 
 ## Motor ecológico
 
@@ -96,4 +115,4 @@ Hipótesis, ecuaciones y parámetros en [docs/ECOLOGICAL_MODEL.md](docs/ECOLOGIC
 
 - **Especie**: entrada en `SPECIES` y su generador en `graphics/elements/plants/`.
 - **Recipiente**: entrada en `CONTAINERS`, su `interiorRadiusAt` y su perfil en `graphics/container/profiles.ts`.
-- **Bioma**: diseño inicial (capas, ambiente, especies) como `domain/demo.ts`; el motor no cambia.
+- **Bioma**: entrada en `BIOMES` y su escena en `domain/demo.ts`; el motor no cambia.

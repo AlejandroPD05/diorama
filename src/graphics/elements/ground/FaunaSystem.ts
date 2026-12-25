@@ -122,9 +122,13 @@ class Swarm {
   /** Tras una edición, quien se ha quedado bajo una charca o fuera del cristal se va. */
   settle(ground: Ground): void {
     this.ground = ground
+    // Quien ya no cabe no puede despedirse al otro lado del cristal.
+    const { container } = ground.design
+    const inside = this.animals.filter((a) => isInside(container, a.x, ground.surface(a.x, a.z), a.z, 0.08))
+    this.animals.splice(0, this.animals.length, ...inside)
     for (const a of this.animals) {
-      if (this.isFree(a.x, a.z)) a.y = ground.surface(a.x, a.z)
-      else a.leaving = true
+      a.y = ground.surface(a.x, a.z)
+      if (ground.wet(a.x, a.z)) a.leaving = true
     }
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localMinutes, mergeReadings, parseReadings, READINGS_HEADER, writeReadings } from '@/domain/readings'
+import { isPlausible, localMinutes, mergeReadings, parseReadings, READINGS_HEADER, writeReadings } from '@/domain/readings'
 
 const read = (text: string) => {
   const r = parseReadings(text)
@@ -34,14 +34,48 @@ describe('lecturas en CSV', () => {
     expect(readings).toEqual([{ minutes: localMinutes(2026, 2, 20, 12, 0), temperature: null, humidity: 0.5, soil: null, water: null }])
   })
 
+  it('respeta las comillas, los decimales con coma y el separador coma', () => {
+    const { readings, rejected } = read('"Fecha","Temperatura, aire",Humedad\n2026-05-14 09:30,"23,5",60\n2026-05-14 10:30,"24,1","61,5"')
+    expect(rejected).toBe(0)
+    expect(readings.map((r) => [r.temperature, r.humidity])).toEqual([[23.5, 0.6], [24.1, 0.615]])
+  })
+
+  it('distingue la mañana de la tarde y no traga un sufijo desconocido', () => {
+    const at = (moment: string) => read(`fecha;temperatura\n2026-05-14 00:01;20\n${moment};20`).readings[1]?.minutes
+    expect(at('14/05/2026 9:30 AM')).toBe(localMinutes(2026, 5, 14, 9, 30))
+    expect(at('14/05/2026 9:30 PM')).toBe(localMinutes(2026, 5, 14, 21, 30))
+    expect(at('14/05/2026 9:45 p. m.')).toBe(localMinutes(2026, 5, 14, 21, 45))
+    expect(at('14/05/2026 12:10 a. m.')).toBe(localMinutes(2026, 5, 14, 0, 10))
+    expect(at('14/05/2026 12:10 PM')).toBe(localMinutes(2026, 5, 14, 12, 10))
+    expect(at('14/05/2026 13:10 PM')).toBeUndefined()
+    expect(at('2026-05-14 09:30 algo')).toBeUndefined()
+    const zoned = new Date('2026-05-14T09:30:00Z')
+    const here = localMinutes(zoned.getFullYear(), zoned.getMonth() + 1, zoned.getDate(), zoned.getHours(), zoned.getMinutes())
+    for (const s of ['2026-05-14T09:30:00Z', '2026-05-14T11:30:00+02:00', '2026-05-14 11:30:00+0200']) expect(at(s)).toBe(here)
+  })
+
+  it('no confunde la temperatura del suelo, del agua o de fuera con lo que se compara', () => {
+    for (const header of ['Fecha;Temperatura exterior;Temperatura del suelo;Temperatura;Humedad;Humedad del suelo', 'Date;Outdoor temp;Soil Temperature;Temperature;Humidity;Soil Moisture']) {
+      expect(read(`${header}\n2026-05-14 09:30;9;21;23;70;45`).readings).toEqual([{ minutes: localMinutes(2026, 5, 14, 9, 30), temperature: 23, humidity: 0.7, soil: 0.45, water: null }])
+    }
+  })
+
+  it('un año mal escrito no es una lectura', () => {
+    expect(isPlausible({ minutes: localMinutes(26, 5, 14, 9, 30), temperature: 20, humidity: null, soil: null, water: null })).toBe(false)
+    expect(read('fecha;temperatura\n0026-05-14 09:30;20\n2026-05-14 09:30;20').rejected).toBe(1)
+  })
+
   it('explica lo que falta', () => {
     expect(parseReadings('')).toEqual({ problem: 'empty' })
     expect(parseReadings('temperatura;humedad\n20;50')).toEqual({ problem: 'no-date' })
     expect(parseReadings('fecha;nota\n2026-01-01;hola')).toEqual({ problem: 'no-values' })
   })
 
-  it('una lectura repetida sustituye a la anterior y todas quedan en orden', () => {
+  it('las lecturas del mismo minuto se completan; si se repite una magnitud, vale la última', () => {
     const at = (minutes: number, temperature: number) => ({ minutes, temperature, humidity: null, soil: null, water: null })
     expect(mergeReadings([at(10, 1), at(30, 3)], [at(20, 2), at(10, 9)])).toEqual([at(10, 9), at(20, 2), at(30, 3)])
+    const none = { temperature: null, humidity: null, soil: null, water: null }
+    expect(mergeReadings([{ ...none, minutes: 10, temperature: 23, humidity: 0.7 }], [{ ...none, minutes: 10, soil: 0.45 }, { ...none, minutes: 10, water: 0.05 }]))
+      .toEqual([{ minutes: 10, temperature: 23, humidity: 0.7, soil: 0.45, water: 0.05 }])
   })
 })
