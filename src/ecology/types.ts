@@ -84,7 +84,7 @@ export interface WaterLedger {
   lost: number
 }
 
-export type EcoEventKind = 'watering' | 'fungi' | 'new-leaf' | 'deterioration' | 'death' | 'environment' | 'decomposition' | 'condensation' | 'adjustment' | 'balance' | 'fauna'
+export type EcoEventKind = 'watering' | 'fungi' | 'new-leaf' | 'deterioration' | 'death' | 'environment' | 'decomposition' | 'condensation' | 'adjustment' | 'balance' | 'fauna' | 'pruning'
 
 /** Suceso real del modelo. `data` lleva los valores que lo causaron, nunca texto inventado. */
 export interface EcoEvent {
@@ -195,6 +195,8 @@ export type EcoAction =
   | { type: 'drain' }
   /** Suelta fauna, repartida por donde mejor puede vivir. */
   | { type: 'introduce'; fauna: FaunaId; count: number }
+  /** Poda plantas vivas; las especies que no lo admiten y las pequeñas se ignoran. */
+  | { type: 'prune'; ids: readonly string[] }
   /** Fija una magnitud de golpe; después evoluciona por su cuenta. */
   | { type: 'set'; metric: AdjustableMetric; value: number }
   /** Tamaño ecológico (0–1) de plantas vivas. */

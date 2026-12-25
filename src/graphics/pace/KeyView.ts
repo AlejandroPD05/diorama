@@ -140,7 +140,9 @@ export class KeyView {
     this.full = full
   }
 
-  get color() { return this.clean.texture }
+  /** Las que tienen más resolución que la pantalla se suavizan solas al reducirlas. */
+  get color() { return this.fine ? this.raw.texture : this.clean.texture }
+  private get fine() { return this.ratio > 1 }
   get width() { return this.raw.width }
   get height() { return this.raw.height }
   /** Profundidad píxel a píxel; la del relieve va por casillas. */
@@ -160,7 +162,9 @@ export class KeyView {
     this.camera.updateMatrixWorld(true)
     const width = Math.max(1, Math.round(size.width * ratio * field))
     const height = Math.max(1, Math.round(size.height * ratio * field))
-    for (const t of [this.raw, this.clean]) t.setSize(width, height)
+    this.raw.setSize(width, height)
+    if (this.fine) this.clean.setSize(1, 1)
+    else this.clean.setSize(width, height)
     this.columns = Math.min(whole ? COLUMNS.sharp : COLUMNS.rough, Math.ceil(width / 4))
     this.rows = Math.max(1, Math.round((this.columns * height) / width))
     this.relief.setSize(this.columns, this.rows)
@@ -175,7 +179,7 @@ export class KeyView {
     this.queue.push({ item: 'relief', cost: pixels * 3e-6, band: null })
     if (whole) this.queue.push(...plan(content.filter(isAround)))
     if (shadows) this.queue.unshift({ item: 'shadows', cost: 50, band: null })
-    this.queue.push({ item: 'finish', cost: pixels * 6e-6, band: null })
+    if (!this.fine) this.queue.push({ item: 'finish', cost: pixels * 6e-6, band: null })
     this.clear()
   }
 

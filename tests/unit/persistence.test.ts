@@ -73,6 +73,15 @@ describe('formato de proyecto', () => {
     expect(JSON.stringify(project.eco)).toBe(JSON.stringify(original.eco))
   })
 
+  it('un registro con podas se guarda y se abre idéntico', () => {
+    const original = sample(3)
+    applyEcoAction(original.eco, original.design, { type: 'prune', ids: Object.keys(original.eco.plants) })
+    expect(original.eco.events.filter((e) => e.kind === 'pruning').length).toBeGreaterThan(5)
+    const { project, ecoReset } = load(serializeProject(original))
+    expect(ecoReset).toBe(false)
+    expect(project).toEqual(original)
+  })
+
   it('un proyecto de la versión 1 se abre sin perder el ecosistema y empieza su historial', () => {
     const current = sample(12)
     const old = JSON.parse(serializeProject(current)) as any
@@ -106,6 +115,16 @@ describe('formato de proyecto', () => {
     expect(project.eco.history).toEqual(current.eco.history)
     expect(project.eco.plants).toEqual(current.eco.plants)
     expect(project.eco.balance).toEqual({ hours: 0, best: 0 })
+  })
+
+  it('un proyecto de la versión 4 se abre sin perder nada', () => {
+    const current = sample(12)
+    const source = serializeProject(current)
+    const { project, ecoReset } = load(JSON.stringify({ ...(JSON.parse(source) as object), version: 4 }))
+    expect(ecoReset).toBe(false)
+    const same = load(source).project
+    expect(project.design).toEqual(same.design)
+    for (const part of ['plants', 'history', 'events', 'balance', 'ledger'] as const) expect(project.eco[part]).toEqual(same.eco[part])
   })
 
   it('un proyecto de la versión 3 conserva su ecosistema y empieza sin fauna', () => {
@@ -166,6 +185,26 @@ describe('formato de proyecto', () => {
     expect(ecoReset).toBe(true)
     expect(project.design).toEqual(sample(0).design)
     expect(project.eco.minutes).toBe(540)
+  })
+
+  it.each([
+    ['agua negativa', (e: any) => { e.cells.soilWater[100] = -5 }],
+    ['nutrientes negativos', (e: any) => { e.cells.nutrients[100] = -1 }],
+    ['hongos fuera de escala', (e: any) => { e.cells.fungi[100] = 3 }],
+    ['una salud imposible', (e: any) => { e.plants[Object.keys(e.plants)[0]!].health = -40 }],
+    ['una expansión imposible', (e: any) => { e.plants[Object.keys(e.plants)[0]!].spread = 80 }],
+    ['una edad imposible', (e: any) => { e.minutes = 1e15 }],
+  ])('un ecosistema con %s empieza de nuevo y conserva el terrario', (_, change) => {
+    const { project, ecoReset } = load(tamper((r: any) => { change(r.eco) }))
+    expect(ecoReset).toBe(true)
+    expect(project.design).toEqual(sample(0).design)
+  })
+
+  it('un avance pendiente desmesurado se queda en un año, y un relieve imposible no se abre', () => {
+    const { project, ecoReset } = load(tamper((r: any) => { r.clock.queuedMinutes = 1e12 }))
+    expect(ecoReset).toBe(false)
+    expect(project.clock.queuedMinutes).toBe(365 * DAY)
+    expect(parseProject(tamper((r: any) => { r.design.terrain.heights[5] = 1e6 }))).toMatchObject({ ok: false, reason: 'damaged' })
   })
 
   it('no abre un archivo de una versión futura', () => {

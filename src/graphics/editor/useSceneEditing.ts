@@ -116,7 +116,7 @@ export function useSceneEditing() {
         }
         const editor = useEditor.getState()
         if (watering) return void editor.aimAt(x, z)
-        if (placing) return editor.hover(x, z)
+        if (placing) return editor.glide(x, z)
         const d = drag.current
         if (!d?.moved || !editor.draft) return
         d.grab ??= { x, z, elementX: editor.draft.element.x, elementZ: editor.draft.element.z }

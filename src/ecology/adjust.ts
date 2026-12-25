@@ -47,7 +47,7 @@ const book = (state: EcoState, liters: number) => {
 
 const SETTERS: Record<AdjustableMetric, (state: EcoState, grid: Grid, target: number) => void> = { soil: setSoil, nutrients: setNutrients }
 
-/** Intervenciones que no existen en un terrario real. Como falsean la evolución, rompen la racha de equilibrio. */
+/** Forzar una magnitud o un tamaño no existe en un terrario real y rompe la racha de equilibrio. Replantar donde ha muerto algo, no. */
 export function adjust(state: EcoState, design: DioramaDesign, action: Extract<EcoAction, { type: 'set' | 'grow' | 'renew' }>): void {
   const grid = gridFor(design)
   if (action.type === 'set') {
@@ -67,6 +67,7 @@ export function adjust(state: EcoState, design: DioramaDesign, action: Extract<E
     const renewed = grid.plants.flatMap((g, i) => (action.ids.includes(g.id) && state.plants[g.id] ? [i] : []))
     for (const i of renewed) state.plants[grid.plants[i]!.id] = createPlant(grid.plants[i]!, action.size, 0, state, grid)
     settleLight(state, grid, design.environment, renewed)
+    return
   }
   state.balance.hours = 0
 }

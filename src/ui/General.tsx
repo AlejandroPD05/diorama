@@ -1,7 +1,10 @@
+import { canPrune } from '@/ecology'
 import { useEditor } from '@/state/editor'
 import { useStudio } from '@/state/studio'
-import type { HistoryKey, Severity } from '@/ecology/types'
+import type { Diagnosis, HistoryKey, PlantState, Severity } from '@/ecology/types'
+import { Aftermath } from './Aftermath'
 import { describeDiagnosis, isEasing, SEVERITY_LABEL, verdict } from './diagnosis'
+import { useFocusReturn } from './focus'
 import { healthLabel, moment, percent } from './format'
 import { Icon } from './Icon'
 
@@ -21,11 +24,17 @@ function Fact({ label, value, children }: { label: string; value: string; childr
   )
 }
 
+/** Había plantas y no queda ninguna viva. */
+export const isLifeless = (plants: readonly PlantState[]) => plants.length > 0 && !plants.some((p) => p.alive)
+
 /** Salud, estabilidad y evolución. Las fórmulas están en docs/ECOLOGICAL_MODEL.md, §8. */
 export function General() {
   const { health, stability, drifting, trend } = useStudio((s) => s.snapshot.assessment)
+  const lifeless = useStudio((s) => isLifeless(s.snapshot.plants))
   const points = trend ? Math.round(Math.abs(trend.change) * 100) : 0
   const since = trend?.days === 1 ? 'desde ayer' : `en ${trend?.days} días`
+  // Sin nada vivo, un ambiente estable no es una buena noticia.
+  if (lifeless) return <dl><Fact label="Salud" value="Sin plantas vivas" /></dl>
   return (
     <dl className="grid gap-2">
       <Fact label="Salud" value={health === null ? 'Sin plantas' : `${healthLabel(health)}, ${percent(health)}`} />
@@ -46,12 +55,47 @@ const SEVERITY_STYLE: Record<Severity, string> = {
   info: 'border-muted text-muted', notice: 'border-ink', warning: 'border-clay text-clay', critical: 'border-clay bg-clay text-paper',
 }
 
+/** Lo que conviene podar para arreglarlo: las que se estorban o la que da sombra. */
+function pruningFor(d: Diagnosis, plants: readonly PlantState[]): { ids: string[]; label: string } | null {
+  const shading = d.kind === 'light-low' && d.data.cause === 'plants'
+  if (d.kind !== 'crowding' && !shading) return null
+  const ids = plants.filter((p) => (shading ? p.id === d.data.shader : d.plants.includes(p.id)) && canPrune(p)).map((p) => p.id)
+  if (!ids.length) return null
+  return { ids, label: shading ? 'Podar la que da sombra' : ids.length === 1 ? 'Podar la que no tiene espacio' : `Podar las ${ids.length} que se estorban` }
+}
+
+const action = 'h-9 w-fit rounded-md border border-line px-3 font-medium hover:border-muted active:translate-y-px'
+
+function Actions({ diagnosis: d, plants }: { diagnosis: Diagnosis; plants: readonly PlantState[] }) {
+  // La poda puede acabar con el diagnóstico y con este botón.
+  const root = useFocusReturn<HTMLDivElement>('right')
+  const { select, prune } = useEditor.getState()
+  const pruning = pruningFor(d, plants)
+  if (!d.plants.length) return null
+  const cut = (ids: string[]) => {
+    prune(ids)
+    // Si ya no queda qué podar pero el problema sigue, el botón se va y el foco pasa al de al lado.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) root.current?.querySelector('button')?.focus()
+    })
+  }
+  return (
+    <div ref={root} className="flex flex-wrap gap-2">
+      <button type="button" onClick={() => select(d.plants[0]!)} className={action}>
+        {d.plants.length === 1 ? 'Ver la planta' : d.kind === 'decomposing' ? 'Ver una de ellas' : 'Ver la más afectada'}
+      </button>
+      {pruning && <button type="button" onClick={() => cut(pruning.ids)} className={action}>{pruning.label}</button>}
+    </div>
+  )
+}
+
 export function Diagnoses() {
   const { diagnoses, plants, minutes, assessment } = useStudio((s) => s.snapshot)
-  const summary = verdict(diagnoses, plants, assessment)
-  const select = useEditor((s) => s.select)
+  const lifeless = isLifeless(plants)
+  const summary = lifeless ? null : verdict(diagnoses, plants, assessment)
   return (
     <div className="grid gap-1">
+      {lifeless && <Aftermath />}
       {summary && <p>{summary}</p>}
       <ul>
         {diagnoses.map((d) => {
@@ -69,11 +113,7 @@ export function Diagnoses() {
                 <div className="grid gap-2 pb-3 text-[15px]">
                   <p>{text.explanation}</p>
                   <p><span className="font-bold">Qué puedes hacer.</span> {text.intervention}</p>
-                  {d.plants.length > 0 && (
-                    <button type="button" onClick={() => select(d.plants[0]!)} className="h-9 w-fit rounded-md border border-line px-3 font-medium hover:border-muted">
-                      {d.plants.length === 1 ? 'Ver la planta' : d.kind === 'decomposing' ? 'Ver una de ellas' : 'Ver la más afectada'}
-                    </button>
-                  )}
+                  <Actions diagnosis={d} plants={plants} />
                 </div>
               </details>
             </li>

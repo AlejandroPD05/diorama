@@ -7,6 +7,9 @@ import { hasSheet, type Side, useLayout } from '@/state/layout'
 import { getEco, useStudio } from '@/state/studio'
 import { focusPanel, useFocusReturn } from './focus'
 import { healthLabel, milliliters, percent } from './format'
+import { isSpecies, placedText } from './names'
+import { useTerrariumConditions } from './PlantNeeds'
+import { describeNeed, needsOf } from './vegetation'
 import { useLibrary } from './library/store'
 import { SaveFailureNotice } from './projects/SaveIndicator'
 
@@ -66,16 +69,29 @@ function Selected() {
   )
 }
 
+/** Con la biblioteca plegada no se ve la ficha de la especie: lo que la pondría en peligro se dice aquí. */
+function useDangers(): string {
+  const conditions = useTerrariumConditions()
+  const compact = useLayout((s) => s.compact)
+  const creative = useStudio((s) => s.mode === 'creative')
+  const variant = useEditor((s) => (s.tool.kind === 'place' ? s.tool.variant : null))
+  if (!compact || creative || !variant || !isSpecies(variant)) return ''
+  const dangers = needsOf(variant, conditions).filter((n) => n.severe).map(describeNeed)
+  return dangers.length ? ` Ahora tendría ${dangers.map((d) => `${d.name} ${d.verdict}`).join(', ')}.` : ''
+}
+
 /** Instrucciones de la herramienta activa y avisos breves. */
 export function EditorStatus() {
   const tool = useEditor((s) => s.tool)
   const problem = useEditor((s) => s.draft?.problem ?? null)
+  const planted = useEditor((s) => s.planted !== null)
   const notice = useEditor((s) => s.notice)
   const sheet = useLayout(hasSheet)
   const aim = useEditor((s) => s.aim)
   const dose = useEditor((s) => s.dose.spot)
   // La humedad de la zona cambia con el tiempo y con cada riego.
   useStudio((s) => aim && s.snapshot)
+  const dangers = useDangers()
   const setTool = useEditor((s) => s.setTool)
   const dismissNotice = useEditor((s) => s.dismissNotice)
 
@@ -86,18 +102,20 @@ export function EditorStatus() {
   }, [notice, dismissNotice])
 
   const hint =
-    tool.kind === 'place' ? `Pulsa el terreno para colocar: ${catalogItem(tool.variant).name.toLowerCase()}.`
+    tool.kind === 'place' && planted ? `${placedText(tool.variant)}. Pulsa en otro sitio para poner más.`
+    : tool.kind === 'place' ? `Pulsa el terreno para colocar: ${catalogItem(tool.variant).name.toLowerCase()}.${dangers}`
     : tool.kind === 'sculpt' ? `Mantén pulsado sobre el terreno para ${tool.direction > 0 ? 'elevarlo' : 'hundirlo'}.`
     : aim ? `Pulsa donde quieras regar ${milliliters(dose * 1000)}. Humedad de la zona: ${percent(soilMoistureAt(getEco(), useStudio.getState().design, aim.x, aim.z, WATERING_RADIUS))}.`
     : null
-  const warning = problem ? describeProblem(problem) : notice?.text
+  const message = problem ? describeProblem(problem) : notice?.text
+  const tone = problem || notice?.tone === 'problem' ? 'text-clay' : ''
   return (
     <div data-chrome="top" className="pointer-events-none mx-auto grid w-fit max-w-[30rem] shrink-0 justify-items-center gap-2 studio:absolute studio:inset-x-0 studio:top-24 studio:z-10 studio:max-w-[min(30rem,calc(100vw-44rem))] roomy:top-4 roomy:max-w-[30rem]">
       {hint && <Hint side={aim ? 'right' : 'left'} onFinish={() => setTool({ kind: 'select' })}>{hint}</Hint>}
       {!hint && <Selected />}
       {!hint && !sheet && <Guide />}
       <SaveFailureNotice />
-      <p role="status" className={warning ? 'rounded-lg bg-panel px-4 py-2 text-clay' : 'sr-only'}>{warning ?? ''}</p>
+      <p role="status" className={message ? `rounded-lg bg-panel px-4 py-2 ${tone}` : 'sr-only'}>{message ?? ''}</p>
     </div>
   )
 }

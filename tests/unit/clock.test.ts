@@ -41,6 +41,34 @@ describe('SimulationClock', () => {
     expect(c.queuedMinutes).toBe(0)
   })
 
+  it('renunciar a lo pedido lo detiene en el acto, sin tocar la pausa ni perder el paso a medias', () => {
+    const c = new SimulationClock({ now: () => 0 })
+    c.speed = 100
+    c.skip(1440)
+    // Un paso por fotograma: mientras tanto el reloj acumula su propio tiempo.
+    let t = 0
+    const busy = new SimulationClock({ budgetMs: 1, now: () => t })
+    busy.speed = 100
+    busy.skip(1440)
+    for (let i = 0; i < 60; i++) busy.tick(1 / 60, () => { t += 1 })
+    for (const each of [c, busy]) {
+      each.cancelSkip()
+      expect(each.queuedMinutes).toBe(0)
+      expect(each.paused).toBe(false)
+      expect(each.tick(0, () => undefined)).toBe(0)
+    }
+    c.speed = 1
+    expect(run(c, 60, 60)).toBe((60 * SIM_MINUTES_PER_SECOND) / STEP_MINUTES)
+  })
+
+  it('con el reloj en marcha, avanzar un día tampoco se pasa', () => {
+    const c = new SimulationClock({ now: () => 0 })
+    c.speed = 100
+    c.skip(1440)
+    let steps = 0
+    c.tick(0.25, () => steps++)
+    expect(steps).toBe(144)
+  })
   it('reparte el trabajo si agota el presupuesto, sin perder pasos', () => {
     let t = 0
     const c = new SimulationClock({ budgetMs: 5, now: () => t })

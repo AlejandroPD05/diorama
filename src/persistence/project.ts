@@ -9,10 +9,10 @@ import { TERRAIN_SIZE } from '@/domain/terrain'
 import { type ContainerKind, type DioramaDesign, type DioramaElement, isPlant, type PlantSpeciesId, type PondBed, type SubstrateMaterial } from '@/domain/types'
 import { createEcoState, reviewDiagnoses } from '@/ecology'
 import { createHistory } from '@/ecology/history'
-import { type EcoCells, type EcoState, HISTORY_CAPACITY, HISTORY_KEYS, SEVERITIES, STRESS_FACTORS, SYSTEM_DIAGNOSES } from '@/ecology/types'
+import { type EcoCells, type EcoState, HISTORY_CAPACITY, HISTORY_KEYS, MINUTES_PER_DAY, SEVERITIES, STRESS_FACTORS, SYSTEM_DIAGNOSES } from '@/ecology/types'
 import { flag, InvalidData, list, number, numbers, oneOf, record, text, type Json } from './check'
 
-export const PROJECT_VERSION = 4
+export const PROJECT_VERSION = 5
 
 /** Modos de uso (§13). */
 export const PROJECT_MODES = ['creative', 'ecosystem', 'experiment'] as const
@@ -63,6 +63,8 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   2: (old) => ({ ...old, mode: 'ecosystem', viewHour: DEFAULT_VIEW_HOUR, design: withHeldHumidity(old.design), eco: { ...(old.eco as Json | undefined), version: 3, balance: { hours: 0, best: 0 } } }),
   // La 4 añade la fauna del suelo: no había ninguna.
   3: (old) => ({ ...old, eco: withoutFauna(old.eco) }),
+  // La 5 añade la poda al registro. Nada que convertir, pero una versión anterior la tomaría por un ecosistema dañado.
+  4: (old) => old,
 }
 
 function withoutFauna(value: unknown): Json {
@@ -131,7 +133,7 @@ export function parseProject(source: string): ParseResult {
         mode: oneOf(data.mode, PROJECT_MODES, 'mode'), viewHour: number(data.viewHour, 'viewHour', 0, 24),
         clock: {
           speed: oneOf(clock.speed, PROJECT_SPEEDS, 'clock.speed'), paused: flag(clock.paused, 'clock.paused'),
-          queuedMinutes: number(clock.queuedMinutes, 'clock.queuedMinutes', 0),
+          queuedMinutes: Math.min(MAX_QUEUED, number(clock.queuedMinutes, 'clock.queuedMinutes', 0)),
         },
         design, eco,
         ...(typeof data.thumbnail === 'string' && data.thumbnail.startsWith('data:image/') ? { thumbnail: data.thumbnail } : {}),
@@ -164,6 +166,10 @@ export const START_MINUTES = 9 * 60
 const VARIANTS = new Map<unknown, DioramaElement['category']>(CATALOG.map((i) => [i.id, i.category]))
 const MATERIALS: readonly SubstrateMaterial[] = ['gravel', 'sand', 'organic', 'soil']
 const MAX_COORDINATE = 10
+/** Relieve (dm): más que la altura de cualquier recipiente. */
+const MAX_RELIEF = 5
+/** Lo más que se deja pendiente de avanzar: un año. */
+const MAX_QUEUED = 365 * MINUTES_PER_DAY
 /** Individuos de cada grupo: muy por encima de lo que sostiene el recipiente mayor. */
 export const MAX_FAUNA = 100_000
 
@@ -180,7 +186,7 @@ function readDesign(value: unknown): DioramaDesign {
       const layer = record(l, `design.substrate[${i}]`)
       return { material: oneOf(layer.material, MATERIALS, `design.substrate[${i}].material`), thickness: number(layer.thickness, `design.substrate[${i}].thickness`, 0, 5) }
     }),
-    terrain: { size, halfExtent: number(terrain.halfExtent, 'design.terrain.halfExtent', 0.1, MAX_COORDINATE), heights: numbers(terrain.heights, 'design.terrain.heights', size * size) },
+    terrain: { size, halfExtent: number(terrain.halfExtent, 'design.terrain.halfExtent', 0.1, MAX_COORDINATE), heights: numbers(terrain.heights, 'design.terrain.heights', size * size, -MAX_RELIEF, MAX_RELIEF) },
     elements: list(d.elements, 'design.elements').map((e, i) => {
       const element = readElement(e, `design.elements[${i}]`)
       if (ids.has(element.id)) throw new InvalidData(`design.elements[${i}].id: repetido`)
@@ -259,8 +265,21 @@ function readElement(value: unknown, path: string): DioramaElement {
   } as DioramaElement
 }
 
-const EVENT_KINDS = ['watering', 'fungi', 'new-leaf', 'deterioration', 'death', 'environment', 'decomposition', 'condensation', 'adjustment', 'balance', 'fauna'] as const
+const EVENT_KINDS = ['watering', 'fungi', 'new-leaf', 'deterioration', 'death', 'environment', 'decomposition', 'condensation', 'adjustment', 'balance', 'fauna', 'pruning'] as const
 const PLANT_NUMBERS = ['size', 'health', 'hydration', 'daysDead', 'ageDays', 'spread', 'lightAverage', 'growthPerDay', 'stress', 'leaves'] as const
+/** Holgura para los restos de coma flotante. */
+const SLACK = 1e-6
+const SHARE = [-SLACK, 1 + SLACK] as const
+const STORE = [-SLACK, Infinity] as const
+/** Lo que no puede salirse de su escala. Un valor imposible aquí no lo corrige el motor: lo arrastra. */
+const CELL_RANGE: Partial<Record<keyof EcoCells, readonly [number, number]>> = {
+  soilWater: STORE, soilCapacity: STORE, nutrients: STORE, organic: STORE, springtails: STORE, isopods: STORE, fungi: SHARE,
+}
+const PLANT_RANGE: Partial<Record<(typeof PLANT_NUMBERS)[number], readonly [number, number]>> = {
+  health: SHARE, hydration: SHARE, size: SHARE, stress: SHARE, spread: [-SLACK, 5],
+}
+/** Casi dos mil años simulados. */
+const MAX_MINUTES = 1e9
 const ECO_NUMBERS = ['minutes', 'rng', 'glassTemperature', 'glassWater', 'condensation', 'drainageWater', 'daylight', 'nextEventId'] as const
 
 /**
@@ -271,9 +290,9 @@ function readEco(value: unknown, design: DioramaDesign): EcoState {
   const s = record(value, 'eco')
   oneOf(s.version, [4], 'eco.version')
   const model = createEcoState(design)
-  for (const key of ECO_NUMBERS) number(s[key], `eco.${key}`, key === 'glassTemperature' ? -Infinity : 0)
+  for (const key of ECO_NUMBERS) number(s[key], `eco.${key}`, key === 'glassTemperature' ? -Infinity : 0, key === 'minutes' ? MAX_MINUTES : Infinity)
   const cells = record(s.cells, 'eco.cells')
-  for (const key of Object.keys(model.cells) as (keyof EcoCells)[]) numbers(cells[key], `eco.cells.${key}`, model.cells[key].length)
+  for (const key of Object.keys(model.cells) as (keyof EcoCells)[]) numbers(cells[key], `eco.cells.${key}`, model.cells[key].length, ...(CELL_RANGE[key] ?? []))
   if (model.cells.active.some((a, i) => a !== (cells.active as number[])[i])) throw new InvalidData('eco.cells.active: es de otro recipiente')
   const air = record(s.air, 'eco.air')
   for (const key of ['temperature', 'vapor', 'humidity']) number(air[key], `eco.air.${key}`)
@@ -293,7 +312,7 @@ function readEco(value: unknown, design: DioramaDesign): EcoState {
     const path = `eco.plants.${id}`
     const p = record(raw, path)
     if (p.id !== id || oneOf(p.species, Object.keys(SPECIES) as PlantSpeciesId[], `${path}.species`) !== model.plants[id]!.species) throw new InvalidData(`${path}: no corresponde al diseño`)
-    for (const key of PLANT_NUMBERS) number(p[key], `${path}.${key}`)
+    for (const key of PLANT_NUMBERS) number(p[key], `${path}.${key}`, ...(PLANT_RANGE[key] ?? []))
     flag(p.alive, `${path}.alive`)
     if (p.limiting !== null) oneOf(p.limiting, STRESS_FACTORS, `${path}.limiting`)
   }

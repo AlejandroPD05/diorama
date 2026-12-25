@@ -1,7 +1,7 @@
 {
   "name": "diorama-web",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "type": "module",
   "description": "DIORAMA STUDIO — simulador 3D de ecosistemas vivos en miniatura",
   "engines": {

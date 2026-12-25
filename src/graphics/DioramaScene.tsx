@@ -3,6 +3,7 @@ import { elementBounds } from '@/domain/extent'
 import type { WaterElement } from '@/domain/types'
 import { useEditor, WATERING_RADIUS } from '@/state/editor'
 import type { Theme } from '@/state/preferences'
+import { qualityOf, useQuality } from '@/state/quality'
 import { useStudio } from '@/state/studio'
 import { GlassContainer } from './container/GlassContainer'
 import type { GetSceneLight, SceneProps } from './contracts'
@@ -34,8 +35,11 @@ export function DioramaScene({ design, getEco, getLight, theme }: SceneProps & {
         </Fragment>
       ))}
       <GlassContainer kind={design.container} opening={design.environment.ventilation} getEco={getEco} />
-      <WaterDrops design={design} />
-      <EditorOverlay design={design} getEco={getEco} brush={editing.brush} />
+      {/* No forma parte del terrario: no sale en las fotografías y, sin tarjeta gráfica, se dibuja en vivo sobre la imagen guardada. */}
+      <group name="editor-overlay">
+        <WaterDrops design={design} />
+        <Guides design={design} getEco={getEco} brush={editing.brush} />
+      </group>
     </>
   )
 }
@@ -50,26 +54,31 @@ function PondPicker({ element, design, events }: { element: WaterElement; design
   )
 }
 
-function EditorOverlay({ design, getEco, brush }: SceneProps & { brush: { x: number; z: number } | null }) {
-  const draft = useEditor((s) => s.draft)
+function Guides({ design, getEco, brush }: SceneProps & { brush: { x: number; z: number } | null }) {
+  // El siguiente ejemplar nace dentro del que se acaba de colocar: no se dibuja hasta que se aparta.
+  const draft = useEditor((s) => (s.planted ? null : s.draft))
+  const landing = useEditor((s) => s.landing)
+  const light = useQuality(qualityOf) === 'light'
   const tool = useEditor((s) => s.tool)
   const aim = useEditor((s) => s.aim)
   const selectedId = useEditor((s) => s.selectedId)
   const observing = useStudio((s) => s.observing)
   if (observing) return null
+  // Lo soltado sigue en vilo hasta que sale en la imagen: si no, desaparecería un momento.
+  const arriving = light && landing && landing.id !== draft?.element.id ? landing : null
+  const ghosts = [...(arriving ? [{ element: arriving, valid: true }] : []), ...(draft ? [{ element: draft.element, valid: !draft.problem }] : [])]
   const selected = draft ? undefined : design.elements.find((e) => e.id === selectedId)
   return (
-    <group name="editor-overlay">
+    <>
+      {/* Con clave: al soltarlo es el mismo modelo, sin volver a construirlo. */}
+      {ghosts.map(({ element, valid }) => <ElementGhost key={element.id} element={element} design={design} valid={valid} getEco={getEco} />)}
       {draft && (
-        <>
-          <ElementGhost element={draft.element} design={design} valid={!draft.problem} getEco={getEco} />
-          <GroundRing design={design} x={draft.element.x} z={draft.element.z} color={draft.problem ? RING_COLOR.invalid : RING_COLOR.valid}
-            radius={Math.max(0.12, elementBounds(draft.element, getEco().plants[draft.element.id]).radius)} />
-        </>
+        <GroundRing design={design} x={draft.element.x} z={draft.element.z} color={draft.problem ? RING_COLOR.invalid : RING_COLOR.valid}
+          radius={Math.max(0.12, elementBounds(draft.element, getEco().plants[draft.element.id]).radius)} />
       )}
       {selected && <SelectionMarker design={design} element={selected} />}
       {aim && <GroundRing design={design} x={aim.x} z={aim.z} radius={WATERING_RADIUS} color={RING_COLOR.water} />}
       {brush && tool.kind === 'sculpt' && <GroundRing design={design} x={brush.x} z={brush.z} radius={tool.radius} color={RING_COLOR.brush} />}
-    </group>
+    </>
   )
 }

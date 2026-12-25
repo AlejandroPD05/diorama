@@ -8,14 +8,13 @@ import { startSound } from '@/state/sound'
 import { startSimulation, useStudio } from '@/state/studio'
 import { download } from '@/ui/download'
 import { dayNumber } from '@/ui/format'
-import { Icon } from '@/ui/Icon'
-import { SoundButton } from '@/ui/SoundButton'
 import { EcosystemPanel } from '@/ui/EcosystemPanel'
 import { EditorStatus } from '@/ui/EditorStatus'
 import { focusPanel } from '@/ui/focus'
 import { CalibrationDialog } from '@/ui/calibration/CalibrationDialog'
 import { HistoryDialog } from '@/ui/history/HistoryDialog'
 import { Library } from '@/ui/library/Library'
+import { ObserveBar } from '@/ui/ObserveBar'
 import { ProjectionDialog } from '@/ui/projection/ProjectionDialog'
 import { ProjectsDialog } from '@/ui/projects/ProjectsDialog'
 import { SceneBoundary } from '@/ui/SceneBoundary'
@@ -118,7 +117,7 @@ export function App() {
   )
 
   return (
-    <main className="relative h-full">
+    <main className="relative h-full overflow-clip">
       <SceneBoundary onError={() => setBroken(true)}>
         <Suspense>
           <DioramaCanvas ref={scene} onReady={setReady} />
@@ -141,14 +140,7 @@ export function App() {
         </div>
         <TimeBar onOpenHistory={() => setHistoryOpen(true)} />
       </div>
-      {observing && (
-        <div className="absolute top-4 right-5 z-10 flex items-center gap-1 rounded-lg bg-panel p-1 text-ink">
-          <p role="status" className={shot ? 'px-3' : 'sr-only'}>{shot}</p>
-          <button type="button" className="grid size-10 place-items-center rounded-md hover:bg-line" onClick={() => void photograph()} aria-label="Fotografiar" title="Fotografiar"><Icon name="camera" /></button>
-          <SoundButton className="grid size-10 place-items-center rounded-md hover:bg-line" />
-          <button type="button" autoFocus onClick={() => setObserving(false)} className="h-10 rounded-md px-3 font-medium hover:bg-line">Salir (Esc)</button>
-        </div>
-      )}
+      {observing && <ObserveBar message={shot} onPhotograph={() => void photograph()} />}
     </main>
   )
 }

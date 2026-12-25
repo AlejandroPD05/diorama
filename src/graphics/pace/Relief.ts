@@ -1,5 +1,5 @@
 import {
-  AlwaysDepth, BufferGeometry, Color, Float32BufferAttribute, GreaterEqualStencilFunc, Matrix4, NoBlending, type PerspectiveCamera, ReplaceStencilOp, ShaderMaterial, Vector2, type WebGLRenderer, type WebGLRenderTarget,
+  AlwaysDepth, BufferGeometry, Color, Float32BufferAttribute, GreaterEqualStencilFunc, Matrix4, NoBlending, NormalBlending, type PerspectiveCamera, ReplaceStencilOp, ShaderMaterial, Vector2, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three'
 import { clamp } from '@/core/math'
 import { studio } from '../shared/studio'
@@ -27,7 +27,7 @@ const relit = (now: number, then: number) => clamp((now / Math.max(then, 0.01)) 
 const TORN = 0.3
 
 const FRAGMENT = `
-uniform sampler2D tColor; uniform vec2 uSize; uniform float uScale; uniform float uTear; uniform float uWhole; uniform vec3 uLight;
+uniform sampler2D tColor; uniform vec2 uSize; uniform float uScale; uniform float uTear; uniform float uWhole; uniform vec3 uLight; uniform vec2 uSoft;
 varying vec2 vUv; varying float vAway;
 void main() {
   // Cuánta imagen cabe en este píxel. Donde se ha estirado mucho es que falta algo que desde allí no se veía.
@@ -35,6 +35,11 @@ void main() {
   bool torn = abs(across.x * up.y - across.y * up.x) < uScale * ${TORN.toFixed(2)};
   if (torn && (uTear > 0.5 || vAway > 0.0)) discard;
   gl_FragColor = texture2D(tColor, vUv);
+  // De una imagen con más resolución que la pantalla hay que promediar varios puntos: con uno solo, lo fino parpadea al moverse.
+  if (uSoft.x > 0.0) {
+    vec4 other = texture2D(tColor, vUv + uSoft * vec2(1.0, -1.0)) + texture2D(tColor, vUv - uSoft * vec2(1.0, -1.0));
+    gl_FragColor = 0.25 * (texture2D(tColor, vUv + uSoft) + texture2D(tColor, vUv - uSoft) + other);
+  }
   // La transparencia dice dónde acaba el terrario. En las que no llevan mesa y fondo, el color viene ya multiplicado.
   if (gl_FragColor.a < 0.5) discard;
   if (uWhole < 0.5) gl_FragColor.rgb /= gl_FragColor.a;
@@ -65,7 +70,7 @@ export class Relief {
   private readonly gl: WebGLRenderer
   private readonly full: FullScreen
   private readonly material = new ShaderMaterial({
-    uniforms: { tColor: { value: null }, tDepths: { value: null }, uMove: { value: new Matrix4() }, uGrid: { value: new Vector2() }, uSize: { value: new Vector2() }, uScale: { value: 1 }, uTear: { value: 0 }, uWhole: { value: 0 }, uLight: { value: new Color() } },
+    uniforms: { tColor: { value: null }, tDepths: { value: null }, uMove: { value: new Matrix4() }, uGrid: { value: new Vector2() }, uSize: { value: new Vector2() }, uScale: { value: 1 }, uTear: { value: 0 }, uWhole: { value: 0 }, uLight: { value: new Color() }, uSoft: { value: new Vector2() } },
     vertexShader: VERTEX, fragmentShader: FRAGMENT, blending: NoBlending,
     stencilWrite: true, stencilFunc: GreaterEqualStencilFunc, stencilZPass: ReplaceStencilOp,
   })
@@ -78,11 +83,11 @@ export class Relief {
     vertexShader: FULL_SCREEN_VERTEX, fragmentShader: SMOOTH_GLSL, blending: NoBlending, depthTest: false, depthWrite: false,
   })
   private readonly still = new ShaderMaterial({
-    uniforms: { tColor: { value: null }, tDepth: { value: null } }, vertexShader: FULL_SCREEN_VERTEX, blending: NoBlending, depthFunc: AlwaysDepth,
+    uniforms: { tColor: { value: null }, tDepth: { value: null }, uAlpha: { value: 1 } }, vertexShader: FULL_SCREEN_VERTEX, blending: NoBlending, depthFunc: AlwaysDepth,
     fragmentShader: `
       precision highp sampler2D;
-      uniform sampler2D tColor; uniform sampler2D tDepth; varying vec2 vUv;
-      void main() { gl_FragColor = vec4(texture2D(tColor, vUv).rgb, 1.0); gl_FragDepth = texture2D(tDepth, vUv).r; }`,
+      uniform sampler2D tColor; uniform sampler2D tDepth; uniform float uAlpha; varying vec2 vUv;
+      void main() { gl_FragColor = vec4(texture2D(tColor, vUv).rgb, uAlpha); gl_FragDepth = texture2D(tDepth, vUv).r; }`,
   })
   private readonly meshes = new Map<string, BufferGeometry>()
 
@@ -99,8 +104,10 @@ export class Relief {
     this.full.paint(this.gl, m)
   }
 
-  /** La vista mirada desde donde se dibujó, con su profundidad exacta: lo que venga después queda detrás o delante. */
-  exact(key: KeyView): void {
+  /** La vista mirada desde donde se dibujó, con su profundidad exacta: lo que venga después queda detrás o delante. Con `alpha`, por encima de otra. */
+  exact(key: KeyView, alpha = 1): void {
+    this.still.uniforms.uAlpha!.value = alpha
+    this.still.blending = alpha < 1 ? NormalBlending : NoBlending
     this.still.uniforms.tColor!.value = key.color
     this.still.uniforms.tDepth!.value = key.depthMap
     this.full.paint(this.gl, this.still)
@@ -117,6 +124,8 @@ export class Relief {
     u.tDepths!.value = key.depths
     u.uGrid!.value.set(key.columns, key.rows)
     u.uSize!.value.set(key.width, key.height)
+    if (key.ratio > 1) u.uSoft!.value.set(1 / key.width, 1 / key.height)
+    else u.uSoft!.value.set(0, 0)
     // Al acercarse, toda la imagen se estira por igual: eso no es una rotura.
     const closer = camera.position.length() / Math.max(0.1, key.camera.position.length())
     u.uScale!.value = (key.ratio * Math.min(1, closer)) ** 2

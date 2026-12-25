@@ -35,6 +35,6 @@ export function oneOf<T extends string | number>(value: unknown, options: readon
   return value as T
 }
 
-export function numbers(value: unknown, path: string, length: number): number[] {
-  return list(value, path, length).map((v, i) => number(v, `${path}[${i}]`))
+export function numbers(value: unknown, path: string, length: number, min?: number, max?: number): number[] {
+  return list(value, path, length).map((v, i) => number(v, `${path}[${i}]`, min, max))
 }

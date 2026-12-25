@@ -7,6 +7,7 @@ import { speciesName } from '../names'
 export const EVENT_FILTERS = [
   { id: 'watering', label: 'Riegos', kinds: ['watering'] },
   { id: 'leaves', label: 'Hojas nuevas', kinds: ['new-leaf'] },
+  { id: 'pruning', label: 'Podas', kinds: ['pruning'] },
   { id: 'deterioration', label: 'Deterioro', kinds: ['deterioration', 'death'] },
   { id: 'fungi', label: 'Hongos', kinds: ['fungi'] },
   { id: 'fauna', label: 'Fauna', kinds: ['fauna'] },
@@ -39,6 +40,8 @@ export function describeEvent(e: EcoEvent, plants: readonly PlantState[]): { tit
       return { title: 'Ha salido una seta', detail: `Suelo al ${percent(n('soilMoisture'))} de humedad y con materia orgánica. Hay ${n('count')} en total.` }
     case 'new-leaf':
       return { title: `${plant}: hoja nueva`, detail: `Va por ${n('leaves')} y está al ${percent(n('size'))} de su tamaño.` }
+    case 'pruning':
+      return { title: `${plant}: poda`, detail: `Pasa del ${percent(n('before'))} al ${percent(n('after'))} de su tamaño. Lo cortado abona el suelo.` }
     case 'deterioration':
       return { title: `${plant}: empeora`, detail: `Salud ${healthLabel(n('health')).toLowerCase()}, ${percent(n('health'))}${cause ? `: ${cause}` : ''}.` }
     case 'death':

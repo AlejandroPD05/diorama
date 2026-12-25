@@ -68,7 +68,7 @@ describe('sucesos en palabras', () => {
     death: { species: 'fern', ageDays: 12.2, size: 0.4, factor: 'heat' }, decomposition: { species: 'fern', stage: 'half', daysDead: 7, size: 0.2 },
     condensation: { glassTemperature: 18, dewPoint: 19, grams: 1 }, environment: { metric: 'soil', level: 'low', value: 0.28, threshold: 0.3 },
     adjustment: { metric: 'soil', value: 0.4 }, balance: { stage: 'lost', days: 9.5, cause: 'drought' },
-    fauna: { fauna: 'isopods', stage: 'extinct', count: 0, cause: 'dry-soil' },
+    fauna: { fauna: 'isopods', stage: 'extinct', count: 0, cause: 'dry-soil' }, pruning: { species: 'fern', before: 0.8, after: 0.52 },
   }
   it('cada tipo se describe sin huecos y pertenece a un único filtro', () => {
     for (const kind of Object.keys(data) as EcoEventKind[]) {

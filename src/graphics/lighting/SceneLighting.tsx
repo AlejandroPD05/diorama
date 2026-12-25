@@ -40,7 +40,7 @@ function publishStudio(sky: SkySample, dt: number): void {
   studio.uRoom.value.copy(sky.room)
   studio.uFloor.value.copy(sky.floor)
   studio.uAmbient.value.copy(sky.ambient)
-  studio.uTime.value = (studio.uTime.value + dt) % 3600
+  studio.uTime.value = (studio.uTime.value + Math.min(dt, 1)) % 3600
 }
 
 /** Iluminación completa: sol/luna con sombra, relleno de cielo y mapa de entorno procedural. */
@@ -87,7 +87,7 @@ export function SceneLighting({ design, getLight }: Pick<SceneProps, 'design'> &
       held.current += delta
       return
     }
-    const dt = Math.min(delta, 0.1) + held.current
+    const dt = pace.racing ? Infinity : Math.min(delta, 0.1) + held.current
     held.current = 0
     const { minutes, environment: { photoperiod, lightIntensity } } = getLight()
     const sky = trackSky(light.current, minutes, photoperiod, lightIntensity, dt)

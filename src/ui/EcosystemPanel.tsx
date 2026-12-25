@@ -1,10 +1,12 @@
+import { useEffect, useRef, useState } from 'react'
 import { FAUNA, FAUNA_IDS } from '@/domain/fauna'
 import { SPECIES } from '@/domain/species'
-import { fertilizerUnits } from '@/ecology'
-import { useEditor } from '@/state/editor'
-import { useStudio } from '@/state/studio'
+import { fertilizerUnits, litersFor, soilAfterWatering } from '@/ecology'
+import { DOSE } from '@/ecology/params'
+import { useEditor, WATERING_RADIUS } from '@/state/editor'
+import { getEco, useStudio } from '@/state/studio'
 import { celsius, count, decimal, healthLabel, milliliters, percent, STRESS_LABEL } from './format'
-import { Diagnoses, General } from './General'
+import { Diagnoses, General, isLifeless } from './General'
 import { Icon } from './Icon'
 import { Inspector } from './Inspector'
 import { Instrument } from './Instrument'
@@ -13,7 +15,8 @@ import { Environment, ForcedConditions } from './modes/Conditions'
 import { Growth } from './modes/Growth'
 import { ModePicker } from './modes/ModePicker'
 import { Panel, Section } from './Panel'
-import { groupBySpecies, optimumBand } from './vegetation'
+import { ReplaceDead } from './ReplaceDead'
+import { commonBand, groupBySpecies, optimumBand } from './vegetation'
 
 function Readings() {
   const { summary, plants } = useStudio((s) => s.snapshot)
@@ -29,6 +32,47 @@ function Readings() {
   )
 }
 
+const WATERED_MS = 6000
+
+/** Qué hará el riego elegido y qué ha hecho el último. Ocupa siempre lo mismo: el botón de regar no puede moverse mientras se pulsa. */
+function WateringPreview({ dose, onSuggest }: { dose: number; onSuggest: (liters: number) => void }) {
+  const { plants } = useStudio((s) => s.snapshot)
+  const design = useStudio((s) => s.design)
+  const aim = useEditor((s) => s.aim)
+  const pour = useEditor((s) => s.pour)
+  const [told, setTold] = useState(pour)
+  const fresh = pour !== told ? pour : null
+  useEffect(() => {
+    if (!fresh) return
+    const timer = setTimeout(() => setTold(fresh), WATERED_MS)
+    return () => clearTimeout(timer)
+  }, [fresh])
+
+  const spot = aim ? { ...aim, radius: WATERING_RADIUS } : undefined
+  const now = soilAfterWatering(getEco(), design, 0, spot)
+  const after = soilAfterWatering(getEco(), design, dose, spot)
+  const band = commonBand(plants, 'soilMoisture')
+  const best = band ? litersFor(getEco(), design, (band[0] + band[1]) / 2, spot) : 0
+  const excessive = band !== null && after > band[1]
+  const suggests = best > 0 && Math.abs(best - dose) > DOSE.step / 2
+  return (
+    <div className="tabular col-span-2 text-[15px] leading-5">
+      <p role="status" className={fresh ? 'font-bold' : 'sr-only'}>
+        {fresh && (percent(fresh.from) === percent(fresh.to) ? `Regado. El suelo sigue al ${percent(fresh.to)}.` : `Regado: del ${percent(fresh.from)} al ${percent(fresh.to)}.`)}
+      </p>
+      <p id="riego" className={fresh ? 'sr-only' : ''}>
+        {spot ? 'Zona' : 'Suelo'} al {percent(now)}. Con {milliliters(dose * 1000)} quedará al {percent(after)}.
+      </p>
+      {band && (
+        <div className="flex min-h-9 items-center justify-between gap-2">
+          <p className={excessive ? 'text-clay' : 'text-muted'}>{excessive ? 'Demasiado: piden ' : 'Tus plantas piden '}{Math.round(band[0] * 100)}–{percent(band[1])}.</p>
+          {suggests && <button type="button" onClick={() => onSuggest(best)} className="h-9 shrink-0 rounded-md border border-line px-2.5 font-medium text-ink hover:border-muted active:translate-y-px">Usar {milliliters(best * 1000)}</button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Watering() {
   const { water, setDose, setTool } = useEditor.getState()
   const dose = useEditor((s) => (s.aim ? s.dose.spot : s.dose.all))
@@ -37,13 +81,22 @@ function Watering() {
   const act = useStudio((s) => s.act)
   /** Mililitros que rebasan la capa de drenaje. Por debajo de uno no hay nada que sacar. */
   const spare = useStudio((s) => s.snapshot.summary.surplusWater * 1000)
+  const slider = useRef<HTMLInputElement>(null)
   const saturated = useStudio((s) => s.snapshot.diagnoses.some((d) => d.kind === 'waterlogged-base' || d.kind === 'waterlogging'))
   return (
     <div className="grid grid-cols-2 gap-2">
       <label className="col-span-2">
         <span className="flex justify-between text-muted">Riego <span className="tabular font-bold text-ink">{milliliters(dose * 1000)}</span></span>
-        <input type="range" min={20} max={400} step={20} value={Math.round(dose * 1000)} onChange={(e) => setDose(Number(e.target.value) / 1000)} />
+        <input ref={slider} type="range" min={DOSE.step * 1000} max={DOSE.max * 1000} step={DOSE.step * 1000} value={Math.round(dose * 1000)} aria-valuetext={milliliters(dose * 1000)} aria-describedby={ground ? 'riego' : undefined}
+          onChange={(e) => setDose(Number(e.target.value) / 1000)} />
       </label>
+      {ground && (
+        <WateringPreview dose={dose} onSuggest={(liters) => {
+          setDose(liters)
+          // El botón desaparece al aceptar la propuesta.
+          slider.current?.focus()
+        }} />
+      )}
       <button type="button" onClick={water}
         className="flex h-10 items-center justify-center gap-2 rounded-md bg-forest px-4 font-bold text-on-forest hover:opacity-90 active:translate-y-px">
         <Icon name="drop" className="size-4" /> {aiming ? 'Regar ahí' : 'Regar'}
@@ -82,23 +135,28 @@ function Vegetation({ sizesOnly }: { sizesOnly?: boolean }) {
   const plants = useStudio((s) => s.snapshot.plants)
   const rows = groupBySpecies(plants)
   if (!rows.length) return <p className="text-muted">Todavía no hay plantas en este recipiente.</p>
+  // Si han muerto todas, fuera del modo creativo lo ofrece ya Aftermath.
+  const replaceable = plants.some((p) => !p.alive) && (sizesOnly || !isLifeless(plants))
   return (
-    <ul className="grid gap-3">
-      {rows.map((r) => (
-        <li key={r.id}>
-          <div className="flex items-baseline justify-between gap-3">
-            <span>
-              <span className="font-bold">{SPECIES[r.id].name}</span> <span className="font-serif text-muted italic">{SPECIES[r.id].scientific}</span>
-            </span>
-            <span className="tabular text-muted">{r.alive}{r.dead > 0 && ` + ${r.dead} ${r.dead === 1 ? 'muerta' : 'muertas'}`}</span>
-          </div>
-          <p className="text-[15px] text-muted">
-            {r.alive === 0 ? 'Sin ejemplares vivos' : sizesOnly ? `Al ${percent(r.size)} de su tamaño` : `${healthLabel(r.health)}, al ${percent(r.size)} de su tamaño`}
-            {!sizesOnly && r.limiting && <span className="text-clay">. El que peor está: {STRESS_LABEL[r.limiting]}</span>}
-          </p>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="grid gap-3">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span>
+                <span className="font-bold">{SPECIES[r.id].name}</span> <span className="font-serif text-muted italic">{SPECIES[r.id].scientific}</span>
+              </span>
+              <span className="tabular text-muted">{r.alive}{r.dead > 0 && ` + ${r.dead} ${r.dead === 1 ? 'muerta' : 'muertas'}`}</span>
+            </div>
+            <p className="text-[15px] text-muted">
+              {r.alive === 0 ? 'Sin ejemplares vivos' : sizesOnly ? `Al ${percent(r.size)} de su tamaño` : `${healthLabel(r.health)}, al ${percent(r.size)} de su tamaño`}
+              {!sizesOnly && r.limiting && <span className="text-clay">. El que peor está: {STRESS_LABEL[r.limiting]}</span>}
+            </p>
+          </li>
+        ))}
+      </ul>
+      {replaceable && <ReplaceDead />}
+    </>
   )
 }
 

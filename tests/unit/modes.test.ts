@@ -61,13 +61,15 @@ describe('modos', () => {
     expect(plant(one).size).toBeCloseTo(0.4)
   })
 
-  it('sustituir las muertas las devuelve sanas, y deshacer las devuelve muertas', () => {
+  it('sustituir las muertas las devuelve sanas, deshacer las devuelve muertas y la racha sigue', () => {
+    getEco().balance.hours = 300
     const id = Object.keys(getEco().plants)[0]!
     Object.assign(plant(id), { alive: false, health: 0, daysDead: 4 })
     studio().shape({ type: 'renew', ids: [id], size: 0.4 })
     expect(plant(id)).toMatchObject({ alive: true, size: 0.4, daysDead: 0 })
     studio().undo()
     expect(plant(id)).toMatchObject({ alive: false, daysDead: 4 })
+    expect(getEco().balance.hours).toBe(300)
   })
 })
 

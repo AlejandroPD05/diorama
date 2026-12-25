@@ -1,20 +1,26 @@
 import { expect, test } from '@playwright/test'
-import { ready } from './helpers'
+import { open, ready } from './helpers'
 
 // El navegador dibuja con el procesador, como con la aceleración por hardware desactivada.
 test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } })
 
-test('sin tarjeta gráfica avisa, explica cómo arreglarlo y sigue siendo utilizable', async ({ page }) => {
+test('sin tarjeta gráfica lo dice una vez, explica cómo activarla y sigue siendo utilizable', async ({ page }) => {
   await ready(page)
-  await expect(page.getByText('Tu navegador no está usando la tarjeta gráfica')).toBeVisible()
-  await page.getByRole('button', { name: 'Cómo arreglarlo' }).click()
+  await expect(page.getByText('Dibujando con el procesador, en calidad ligera.')).toBeVisible()
+  await page.getByRole('button', { name: 'Más información' }).click()
   const dialog = page.getByRole('dialog', { name: 'Calidad de la imagen' })
+  await dialog.getByText('Sin tarjeta gráfica', { exact: true }).click()
   await expect(dialog.getByText('chrome://settings/system')).toBeVisible()
   await expect(dialog.getByRole('radio', { name: /Automática \(ahora, ligera\)/ })).toBeChecked()
   await dialog.getByRole('button', { name: 'Cerrar' }).click()
+  await page.getByRole('button', { name: 'Entendido' }).click()
+  await expect(page.getByText('Dibujando con el procesador')).toHaveCount(0)
+  await page.reload()
+  await page.getByText('Preparando el terrario').waitFor({ state: 'detached' })
+  await expect(page.getByText('Dibujando con el procesador')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Explorar ecosistema de demostración' }).click()
-  await page.getByRole('button', { name: 'Calidad de la imagen: la tarjeta gráfica no se está usando' }).waitFor()
+  await page.getByRole('button', { name: 'Calidad de la imagen', exact: true }).waitFor()
   await page.waitForTimeout(3000)
   // Con el terrario en marcha y la cámara quieta, la página responde: antes daba un fotograma por segundo.
   const fps = await page.evaluate(async () => {
@@ -96,4 +102,73 @@ test('sin tarjeta gráfica, girar y acercar la vista no vuelve a dibujar el terr
     expect(usual).toBeLessThan(200_000)
     expect(sharpness).toBeGreaterThanOrEqual(1)
   }
+})
+
+interface Light {
+  __album: { turnPage(): void; next: { ratio: number; light: { toArray(): number[] } } }
+  __images: { ratio: number; minutes: number; landing: boolean; light: number[] }[]
+  __diorama: { getEco(): { minutes: number }; useEditor: { getState(): { landing: unknown; startPlacing(variant: string): void; commitDraft(): void } } }
+}
+
+/** Apunta cada imagen terminada: su resolución, la hora del terrario y si había algo recién soltado que aún no se veía. */
+const watchImages = () => {
+  const w = window as unknown as Light
+  w.__images = []
+  const { turnPage } = w.__album
+  w.__album.turnPage = function () {
+    w.__images.push({ ratio: this.next.ratio, minutes: w.__diorama.getEco().minutes, landing: w.__diorama.useEditor.getState().landing !== null, light: this.next.light.toArray() })
+    turnPage.call(this)
+  }
+}
+
+test('sin tarjeta gráfica, la imagen sigue al reloj, lo colocado no desaparece y los proyectos se abren al momento', async ({ page }) => {
+  test.setTimeout(90_000)
+  const problems = await open(page)
+  await page.waitForTimeout(3000)
+  await page.evaluate(watchImages)
+  const images = () => page.evaluate(() => (window as unknown as Light).__images)
+
+  await page.getByRole('button', { name: '100×' }).click()
+  await expect.poll(async () => (await images()).length, { timeout: 15_000 }).toBeGreaterThan(5)
+  // Antes pasaba más de medio día entre una imagen y la siguiente.
+  const raced = await images()
+  const steps = raced.slice(1).map((image, i) => image.minutes - raced[i]!.minutes)
+  expect(Math.max(...steps)).toBeLessThan(360)
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  // Con el tiempo detenido se remata con más resolución que la pantalla.
+  await expect.poll(async () => (await images()).at(-1)!.ratio, { timeout: 30_000 }).toBeGreaterThan(1)
+
+  // Al terminar un avance, ninguna imagen definida se queda con la luz de otra hora.
+  await page.evaluate(() => { (window as unknown as Light).__images = [] })
+  await page.getByRole('button', { name: '+1 día' }).click()
+  await expect.poll(async () => (await images()).at(-1)?.ratio ?? 0, { timeout: 30_000 }).toBeGreaterThan(1)
+  const light = await page.evaluate(async () => {
+    const { studio } = (await import(/* @vite-ignore */ '/src/graphics/shared/studio.ts' as string)) as { studio: { uAmbient: { value: { toArray(): number[] } } } }
+    return studio.uAmbient.value.toArray()
+  })
+  for (const image of (await images()).filter((i) => i.ratio >= 1)) image.light.forEach((v, i) => expect(v).toBeCloseTo(light[i]!, 1))
+
+  await page.evaluate(() => {
+    const w = window as unknown as Light
+    w.__diorama.useEditor.getState().startPlacing('fern')
+    w.__images = []
+    w.__diorama.useEditor.getState().commitDraft()
+  })
+  await expect.poll(async () => (await images()).length, { timeout: 15_000 }).toBeGreaterThan(1)
+  expect((await images()).map((i) => i.landing).slice(0, 2)).toEqual([true, false])
+  await page.keyboard.press('Escape')
+
+  // Tan cerca, la imagen que hay no abarca el terrario: la miniatura se dibuja aparte.
+  await page.mouse.move(720, 450)
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -120)
+  const opened = await page.evaluate(() => new Promise<number>((done) => {
+    const start = performance.now()
+    const look = () => (document.querySelector('dialog[open] [data-project]') ? done(performance.now() - start) : requestAnimationFrame(look))
+    ;[...document.querySelectorAll('button')].find((b) => b.textContent === 'Proyectos' || b.ariaLabel === 'Proyectos')!.click()
+    look()
+  }))
+  expect(opened).toBeLessThan(400)
+  await expect(page.getByRole('dialog', { name: 'Proyectos' }).locator('[data-project] img')).toHaveAttribute('src', /^data:image/, { timeout: 15_000 })
+  // Nota de rendimiento del navegador al llevar un lienzo sin gráfica a la pantalla.
+  expect(problems.filter((p) => !p.includes('GPU stall due to ReadPixels'))).toEqual([])
 })

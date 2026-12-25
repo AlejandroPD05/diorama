@@ -1,20 +1,21 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { biomeOf } from '@/domain/biomes'
 import { CATALOG, matches, SUBSTRATES, TRAIT_NAME, traitsOf, type CatalogItem, type PlantTrait } from '@/domain/catalog'
 import { CONTAINERS } from '@/domain/containers'
 import { SPECIES } from '@/domain/species'
-import type { ContainerKind, PlantSpeciesId } from '@/domain/types'
+import type { ContainerKind } from '@/domain/types'
 import { useEditor } from '@/state/editor'
 import { useStudio } from '@/state/studio'
 import { Panel, Section } from '../Panel'
+import { SpeciesNeeds } from '../PlantNeeds'
 import { ContainerShape } from '../ContainerShape'
+import { isSpecies } from '../names'
 import { thumbnail } from '../thumbnails'
 import { CATEGORIES, useLibrary, type CategoryId } from './store'
 import { Substrates } from './Substrates'
 
 const KINDS = Object.keys(CONTAINERS) as ContainerKind[]
 const TRAITS = Object.keys(TRAIT_NAME) as PlantTrait[]
-const isSpecies = (id: CatalogItem['id']): id is PlantSpeciesId => id in SPECIES
 /** Texto en el que se busca: también valen el nombre científico y los rasgos. */
 const searchText = (i: CatalogItem) => (isSpecies(i.id) ? [i.name, i.detail, SPECIES[i.id].scientific, ...traitsOf(i.id).map((t) => TRAIT_NAME[t])] : [i.name, i.detail])
 
@@ -52,22 +53,29 @@ function Species({ items }: { items: readonly CatalogItem[] }) {
   ))
 }
 
+/** Al elegir una especie del borde, su ficha saldría fuera de la vista. */
+const reveal = (card: HTMLElement | null) => card?.scrollIntoView({ block: 'nearest' })
+
+/** La ficha de la especie elegida ocupa la fila siguiente; `dense` evita que deje un hueco al lado de su tarjeta. */
 function Cards({ items }: { items: readonly CatalogItem[] }) {
   const tool = useEditor((s) => s.tool)
   const startPlacing = useEditor((s) => s.startPlacing)
   const cancelDraft = useEditor((s) => s.cancelDraft)
   return (
-    <ul className={cards}>
+    <ul className={`${cards} grid-flow-dense`}>
       {items.map((item) => {
         const active = tool.kind === 'place' && tool.variant === item.id
         return (
-          <li key={item.id}>
-            <button type="button" aria-pressed={active} data-catalog={item.id} title={item.detail} onClick={() => (active ? cancelDraft() : startPlacing(item.id))}
-              className={`grid h-full w-full justify-items-center gap-1 rounded-lg border px-2 pt-1 pb-2 leading-tight ${active ? 'border-forest bg-sage/30 font-bold' : 'border-line hover:border-muted'}`}>
-              <img src={thumbnail(item.id)} alt="" width={112} height={88} className="h-22 w-full object-contain" />
-              {item.name}
-            </button>
-          </li>
+          <Fragment key={item.id}>
+            <li>
+              <button type="button" aria-pressed={active} aria-describedby={active && isSpecies(item.id) ? 'necesidades' : undefined} data-catalog={item.id} title={item.detail} onClick={() => (active ? cancelDraft() : startPlacing(item.id))}
+                className={`grid h-full w-full justify-items-center gap-1 rounded-lg border px-2 pt-1 pb-2 leading-tight ${active ? 'border-forest bg-sage/30 font-bold' : 'border-line hover:border-muted'}`}>
+                <img src={thumbnail(item.id)} alt="" width={112} height={88} className="h-22 w-full object-contain" />
+                {item.name}
+              </button>
+            </li>
+            {active && isSpecies(item.id) && <li ref={reveal} className="col-span-full scroll-my-2 rounded-lg bg-sage/30 px-3 py-2"><SpeciesNeeds id="necesidades" species={item.id} /></li>}
+          </Fragment>
         )
       })}
     </ul>

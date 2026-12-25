@@ -23,14 +23,24 @@ export function Snapshots() {
       const { target, distance } = frame(useStudio.getState().design.container, { aspect: WIDTH / HEIGHT, margin: 1.04, lift: 0 })
       view.position.copy(camera.getWorldDirection(direction)).multiplyScalar(-distance).add(target)
       view.lookAt(target)
-      gl.render(scene, view)
+      const portrait = pace.portrait?.(view, target)
+      const { size } = get()
+      // Sin tarjeta gráfica, dibujar en una esquina cuesta la décima parte que llenar el lienzo.
+      const scale = portrait ? Math.min(2, size.width / WIDTH, size.height / HEIGHT) : 0
+      const corner = portrait === 'cropped' ? { width: WIDTH * scale, height: HEIGHT * scale } : null
+      if (corner) gl.setViewport(0, 0, corner.width, corner.height)
+      if (!portrait || corner) gl.render(scene, view)
+      if (corner) gl.setViewport(0, 0, size.width, size.height)
       if (overlay) overlay.visible = true
       pace.repaint = true
+      if (portrait === 'later') return undefined
       const canvas = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT })
       const context = canvas.getContext('2d')
       if (!context) return undefined
       // Se copia en la misma tarea que dibuja: después el navegador vacía el búfer. Al encoger el lienzo a 4:3 se deshace su deformación.
-      context.drawImage(gl.domElement, 0, 0, WIDTH, HEIGHT)
+      const { domElement } = gl
+      const [w, h] = corner ? [corner.width * gl.getPixelRatio(), corner.height * gl.getPixelRatio()] : [domElement.width, domElement.height]
+      context.drawImage(domElement, 0, domElement.height - h, w, h, 0, 0, WIDTH, HEIGHT)
       return canvas.toDataURL('image/webp', 0.8)
     })
     return () => provideThumbnail(null)

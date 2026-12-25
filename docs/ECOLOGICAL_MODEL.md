@@ -155,6 +155,9 @@ el suelo seco); es la que notan las plantas.
 - Crecimiento: `dS/dt = growthRate·R·vitalidad·S·(1 − S)`, y pérdida de tejido de hasta 2 %/día con salud < 0,35.
 - Expansión lateral en especies con `spreadRate > 0`, hasta 0,35 dm × escala.
 - Muerte: el tamaño decae con τ = 6 días (≈ 5 % a los 18) y toda esa biomasa pasa al suelo.
+- Poda (acción del usuario): una planta viva por encima de 0,4 de tamaño conserva el 65 % de su tamaño y el 35 % de su
+  extensión lateral. La biomasa que pierde pasa entera a materia orgánica en su zona de raíces; el agua no cambia. No se
+  podan los cactus ni las rosetas (`prunable: false`).
 
 ### Hongos
 
@@ -217,6 +220,7 @@ los 400 últimos y, aunque sean más antiguos, el último aviso de cada magnitud
 | `new-leaf` | el tamaño alcanza el de la hoja siguiente, con salud ≥ 0,5 | 1 día por planta |
 | `deterioration` | la salud cae de 0,6 o de 0,3 | 4 días por planta |
 | `death` | salud 0 | — |
+| `pruning` | se poda una planta (uno por planta; deshacer la poda lo retira) | — |
 | `decomposition` | 7 días tras la muerte y al quedar solo restos | una vez cada uno |
 | `condensation` | el vaho visible supera 0,3 | 3 días |
 | `adjustment` | magnitud fijada a mano | se funden las de una misma hora |
@@ -261,15 +265,18 @@ falta o el exceso de luz se retiran en cuanto la luz de la sala y la sombra de a
 un día en recuperarse.
 
 Gravedad de un factor: grave con tensión ≥ 0,85 o salud < 0,3; importante con ≥ 0,55 o < 0,55; leve en otro caso. La salud
-solo cuenta si ese factor es el dominante en la planta. La falta de luz se atribuye a la sala si su luz media no
+solo cuenta si ese factor es el dominante en la planta. La falta de espacio (`crowding`) se mide solo por la salud: su tensión
+nunca pasa de `1 − crowdingTolerance`, un tope fijo de cada especie que en las más sensibles coincide con el umbral de
+«importante» aunque la planta esté sana. Tras una poda, ese diagnóstico y el de sombra de otras plantas se retiran al momento si
+su causa ya no está, sin esperar el día de margen. La falta de luz se atribuye a la sala si su luz media no
 bastaría ni sin sombra; si no, a quien aporte más de la mitad de la sombra, plantas u objetos.
 
 ## 9. Equilibrio, condiciones forzadas y proyecciones
 
 **Equilibrio.** Se cuenta una hora por cada hora en punto con alguna planta viva, salud del ecosistema ≥ 0,7 y ningún
 diagnóstico importante o grave. Si falla algo, la cuenta vuelve a cero; se anota la causa si llevaba tres días o más. Se
-registran los 7, 30, 90, 180 y 365 días. Forzar una magnitud o el tamaño de una planta también lo reinicia, y no cuenta
-mientras haya humidificador.
+registran los 7, 30, 90, 180 y 365 días. Podar y replantar donde ha muerto algo son cuidados,
+como regar o abonar, y no lo tocan. Forzar una magnitud o el tamaño de una planta también lo reinicia, y no cuenta mientras haya humidificador.
 
 **Condiciones forzadas (modo experimentación).**
 

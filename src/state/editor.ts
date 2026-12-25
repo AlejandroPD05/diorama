@@ -5,7 +5,10 @@ import { changeContainer, findFreeSpot, hasGround, isOutside, maxRelief, placeme
 import { digPond, noteRaised, removePond } from '@/domain/ponds'
 import { minRelief, sculptTerrain, surfaceHeight } from '@/domain/terrain'
 import type { ContainerKind, DioramaDesign, DioramaElement, SubstrateLayer } from '@/domain/types'
+import { canPrune, soilAfterWatering } from '@/ecology'
+import { BALANCE_MILESTONES } from '@/ecology/params'
 import { GESTURE } from './history'
+import { isSkipping } from './skip'
 import { getEco, useStudio } from './studio'
 
 export type Tool =
@@ -71,26 +74,37 @@ const insert = (elements: readonly DioramaElement[], element: DioramaElement) =>
 
 interface Spot { x: number; z: number }
 
+/** Un problema impide algo o pide atención; lo demás solo informa. */
+export type NoticeTone = 'info' | 'problem'
+
 interface EditorState {
   tool: Tool
   selectedId: string | null
   draft: Draft | null
+  /** Id de lo que se acaba de colocar. El siguiente ejemplar nace encima y calla su problema hasta que se mueve. */
+  planted: string | null
+  /** Lo que se acaba de soltar en su sitio. Sin tarjeta gráfica, el terrario tarda un momento en enseñarlo. */
+  landing: DioramaElement | null
   /** Agua de cada riego (L): repartida por todo el suelo o en un punto. */
   dose: { all: number; spot: number }
   /** Dónde caerá el riego en un punto. */
   aim: Spot | null
-  /** Último riego, para dibujarlo. */
-  pour: (Spot & { radius: number; id: number }) | null
+  /** Último riego, para dibujarlo y contarlo: humedad del suelo, o de la zona regada, antes y después. */
+  pour: (Spot & { radius: number; id: number; from: number; to: number }) | null
   /** Aviso breve para el usuario; `id` cambia aunque el texto se repita. */
-  notice: { id: number; text: string } | null
+  notice: { id: number; text: string; tone: NoticeTone; /** Trata de un sitio donde algo no cabía: sobra en cuanto cambia el diseño. */ place: boolean } | null
   setTool(tool: Tool): void
   startPlacing(variant: DioramaElement['variant']): void
   /** Mueve el borrador o, si no lo hay, empieza a mover el elemento seleccionado. */
   hover(x: number, z: number): void
+  /** Como `hover`, para el puntero: mientras se aparta de lo recién colocado no hay nada que corregir. */
+  glide(x: number, z: number): void
   patchDraft(patch: ElementPatch): void
   beginDraft(id: string): void
   commitDraft(): void
   cancelDraft(): void
+  /** Lo soltado ya se ve en el terrario. */
+  land(): void
   select(id: string | null): void
   /** Cambia la cantidad del riego que esté elegido. */
   setDose(liters: number): void
@@ -103,13 +117,15 @@ interface EditorState {
   duplicate(): void
   /** Lleva plantas al tamaño indicado, o al mayor que quepa donde están. */
   grow(ids: readonly string[], size: number, key?: string): void
+  /** Poda las que lo admitan. */
+  prune(ids: readonly string[]): void
   remove(): void
   sculpt(x: number, z: number, amount: number, gesture: number): void
   setContainer(kind: ContainerKind): void
   setSubstrate(layers: SubstrateLayer[], key?: string): void
   /** Al cambiar de proyecto no queda nada a medias. */
   reset(): void
-  notify(text: string): void
+  notify(text: string, tone?: NoticeTone, place?: boolean): void
   dismissNotice(): void
 }
 
@@ -117,31 +133,41 @@ export const useEditor = create<EditorState>()((set, get) => ({
   tool: { kind: 'select' },
   selectedId: null,
   draft: null,
+  planted: null,
+  landing: null,
   dose: { all: 0.1, spot: 0.02 },
   aim: null,
   pour: null,
   notice: null,
 
-  setTool: (tool) => set({ tool, draft: null, aim: tool.kind === 'water' ? { x: 0, z: 0 } : null, ...(tool.kind === 'select' ? {} : { selectedId: null }) }),
+  setTool: (tool) => set({ tool, draft: null, planted: null, aim: tool.kind === 'water' ? { x: 0, z: 0 } : null, ...(tool.kind === 'select' ? {} : { selectedId: null }) }),
 
   startPlacing: (variant) => {
     const element = createElement(variant, 0, 0.25)
     // Empieza en un hueco libre: quien no usa ratón puede moverlo con las flechas desde ahí.
     const spot = findFreeSpot(studio().design, element) ?? element
-    set({ tool: { kind: 'place', variant }, selectedId: null, aim: null, draft: draftOf(spot) })
+    set({ tool: { kind: 'place', variant }, selectedId: null, aim: null, draft: draftOf(spot), planted: null })
   },
 
   hover: (x, z) => {
     const { draft } = get()
-    if (draft) set({ draft: draftOf({ ...draft.element, x, z }) })
+    if (draft) set({ draft: draftOf({ ...draft.element, x, z }), planted: null })
+  },
+  glide: (x, z) => {
+    const { draft, planted, hover } = get()
+    if (draft && planted) {
+      const { problem } = draftOf({ ...draft.element, x, z })
+      if (problem?.reason === 'overlap' && problem.with.id === planted) return
+    }
+    hover(x, z)
   },
   patchDraft: (patch) => {
     const { draft } = get()
-    if (draft) set({ draft: draftOf({ ...draft.element, ...patch }) })
+    if (draft) set({ draft: draftOf({ ...draft.element, ...patch }), planted: null })
   },
   beginDraft: (id) => {
     const element = studio().design.elements.find((e) => e.id === id)
-    if (element) set({ draft: draftOf(element) })
+    if (element) set({ draft: draftOf(element), planted: null })
   },
 
   commitDraft: () => {
@@ -155,20 +181,24 @@ export const useEditor = create<EditorState>()((set, get) => ({
     }
     const current = draftOf(draft.element)
     if (current.problem) {
-      get().notify(describeProblem(current.problem))
+      get().notify(describeProblem(current.problem), 'problem', true)
       if (tool.kind !== 'place') set({ draft: null })
       return
     }
     studio().edit(withElement(studio().design, draft.element))
+    set({ landing: draft.element })
     if (tool.kind === 'place') {
       // Sigue plantando: cada ejemplar sale con otra forma y otro giro.
       const next = createElement(tool.variant, draft.element.x, draft.element.z)
-      set({ draft: draftOf({ ...next, scale: draft.element.scale }) })
+      set({ draft: { element: { ...next, scale: draft.element.scale }, problem: null }, planted: draft.element.id })
     } else set({ draft: null })
   },
   cancelDraft: () => get().setTool({ kind: 'select' }),
+  land: () => {
+    if (get().landing) set({ landing: null })
+  },
 
-  select: (selectedId) => set({ selectedId, draft: null, aim: null, tool: { kind: 'select' } }),
+  select: (selectedId) => set({ selectedId, draft: null, planted: null, aim: null, tool: { kind: 'select' } }),
 
   setDose: (liters) => set((s) => ({ dose: { ...s.dose, [s.aim ? 'spot' : 'all']: liters } })),
   aimAt: (x, z) => {
@@ -179,9 +209,12 @@ export const useEditor = create<EditorState>()((set, get) => ({
   water: () => {
     const { aim, dose, pour } = get()
     const liters = aim ? dose.spot : dose.all
-    const spot = aim && { ...aim, radius: WATERING_RADIUS }
-    studio().act({ type: 'water', liters, ...spot })
-    set({ pour: { ...(spot ?? { x: 0, z: 0, radius: footprintHalfExtent(studio().design.container) }), id: (pour?.id ?? 0) + 1 } })
+    const { design, act } = studio()
+    const spot = aim ? { ...aim, radius: WATERING_RADIUS } : undefined
+    const soil = () => soilAfterWatering(getEco(), design, 0, spot)
+    const from = soil()
+    act({ type: 'water', liters, ...spot })
+    set({ pour: { ...(spot ?? { x: 0, z: 0, radius: footprintHalfExtent(design.container) }), id: (pour?.id ?? 0) + 1, from, to: soil() } })
   },
 
   transform: (patch, gesture) => {
@@ -234,6 +267,12 @@ export const useEditor = create<EditorState>()((set, get) => ({
     if (Object.keys(sizes).length) shape({ type: 'grow', sizes }, key)
     if (trimmed) get().notify(ids.length === 1 ? 'No puede crecer más: daría con el cristal.' : `${trimmed} ${trimmed === 1 ? 'planta se queda' : 'plantas se quedan'} en el tamaño que cabe bajo el cristal.`)
   },
+  prune: (ids) => {
+    const pruned = ids.filter((id) => getEco().plants[id] && canPrune(getEco().plants[id]!))
+    if (!pruned.length) return
+    studio().shape({ type: 'prune', ids: pruned })
+    get().notify(`${pruned.length === 1 ? 'Planta podada' : `${pruned.length} plantas podadas`}. Lo cortado abona el suelo.`, 'info')
+  },
   remove: () => {
     const { design, edit } = studio()
     const id = get().selectedId
@@ -263,22 +302,41 @@ export const useEditor = create<EditorState>()((set, get) => ({
   },
   setSubstrate: (substrate, key) => studio().edit({ ...studio().design, substrate }, key),
 
-  reset: () => set({ tool: { kind: 'select' }, selectedId: null, draft: null, aim: null, pour: null, notice: null }),
-  notify: (text) => set((s) => ({ notice: { id: (s.notice?.id ?? 0) + 1, text } })),
+  reset: () => set({ tool: { kind: 'select' }, selectedId: null, draft: null, planted: null, landing: null, aim: null, pour: null, notice: null }),
+  notify: (text, tone = 'problem', place = false) => set((s) => ({ notice: { id: (s.notice?.id ?? 0) + 1, text, tone, place } })),
   dismissNotice: () => set({ notice: null }),
 }))
+
+type Studio = ReturnType<typeof studio>
+
+/** Con la última planta el reloj se detiene (studio.ts): hay que decir por qué. */
+function announceEnd(now: Studio, before: Studio) {
+  if (now.snapshot === before.snapshot || now.epoch !== before.epoch || now.design !== before.design || isSkipping()) return
+  if (before.snapshot.summary.aliveCount > 0 && now.snapshot.summary.aliveCount === 0) useEditor.getState().notify('Ha muerto la última planta y el tiempo queda en pausa. El panel Ecosistema explica por qué.')
+}
+
+/** Avisa al cumplirse una marca de equilibrio. Durante un avance de días lo cuenta su resumen. */
+function announceMilestone(now: Studio, before: Studio) {
+  if (now.snapshot === before.snapshot || now.epoch !== before.epoch || isSkipping()) return
+  const days = BALANCE_MILESTONES.findLast((d) => before.snapshot.balance.hours < d * 24 && now.snapshot.balance.hours >= d * 24)
+  if (days) useEditor.getState().notify(`${days} días en equilibrio. Tu terrario se vale solo.`, 'info')
+}
 
 // Lo que se deshace puede llevarse por delante el elemento seleccionado o el que se está moviendo.
 useStudio.subscribe((s, before) => {
   // En el modo creativo no se riega.
   if (s.mode === 'creative' && useEditor.getState().tool.kind === 'water') useEditor.getState().setTool({ kind: 'select' })
+  announceMilestone(s, before)
+  announceEnd(s, before)
   if (s.design === before.design) return
-  const { selectedId, draft, tool, aim } = useEditor.getState()
+  const { selectedId, draft, planted, landing, tool, aim, notice } = useEditor.getState()
+  if (landing && !s.design.elements.includes(landing)) useEditor.getState().land()
+  if (notice?.place) useEditor.getState().dismissNotice()
   if (aim && !hasGround(s.design)) useEditor.getState().setTool({ kind: 'select' })
   else if (aim && !onGround(s.design, aim.x, aim.z)) useEditor.setState({ aim: { x: 0, z: 0 } })
   const exists = (id: string) => s.design.elements.some((e) => e.id === id)
   if (selectedId && !exists(selectedId)) useEditor.setState({ selectedId: null, ...(tool.kind === 'place' ? {} : { draft: null }) })
-  else if (draft) useEditor.setState({ draft: draftOf(draft.element) })
+  else if (draft && !(planted && exists(planted))) useEditor.setState({ draft: draftOf(draft.element), planted: null })
 })
 
 export function describeProblem(p: PlacementProblem): string {

@@ -47,6 +47,8 @@ export interface SpeciesSpec {
   nightStomata?: boolean
   /** Se extiende pegada a la superficie y trepa por lo que encuentra. */
   carpet?: boolean
+  /** `false` si no admite poda: un cactus o una roseta no se recortan. */
+  prunable?: false
 }
 
 export const SPECIES: Record<PlantSpeciesId, SpeciesSpec> = {
@@ -116,25 +118,25 @@ export const SPECIES: Record<PlantSpeciesId, SpeciesSpec> = {
     id: 'cactus', name: 'Cactus de bola', scientific: 'Mammillaria sp.', description: 'Tallo globoso lleno de agua. Mucha luz, aire seco y riegos muy espaciados.',
     growthRate: 0.012, light: [0.2, 0.62, 1.7, 2.4], soilMoisture: [0.01, 0.1, 0.42, 0.85], airHumidity: [0, 0.1, 0.65, 0.93],
     temperature: [1, 15, 34, 47], waterUse: 0.0018, nutrientUse: 0.002, maxHeight: 0.42, maxRadius: 0.3,
-    crowdingTolerance: 0.6, canopyDensity: 0.6, spreadRate: 0, litterRate: 0.0004, waterStorage: 90, nightStomata: true,
+    crowdingTolerance: 0.6, canopyDensity: 0.6, spreadRate: 0, litterRate: 0.0004, waterStorage: 90, nightStomata: true, prunable: false,
   },
   cereus: {
     id: 'cereus', name: 'Cactus columnar', scientific: 'Cereus sp.', description: 'Columnas acostilladas. Da altura a un paisaje árido y apenas sombra.',
     growthRate: 0.016, light: [0.22, 0.65, 1.8, 2.5], soilMoisture: [0.01, 0.1, 0.45, 0.88], airHumidity: [0, 0.1, 0.68, 0.94],
     temperature: [2, 16, 35, 48], waterUse: 0.0035, nutrientUse: 0.004, maxHeight: 1.6, maxRadius: 0.34,
-    crowdingTolerance: 0.65, canopyDensity: 0.35, spreadRate: 0, litterRate: 0.0004, waterStorage: 90, nightStomata: true,
+    crowdingTolerance: 0.65, canopyDensity: 0.35, spreadRate: 0, litterRate: 0.0004, waterStorage: 90, nightStomata: true, prunable: false,
   },
   echeveria: {
     id: 'echeveria', name: 'Echeveria', scientific: 'Echeveria elegans', description: 'Roseta carnosa cubierta de cera azulada. Se estira y palidece sin sol.',
     growthRate: 0.022, light: [0.2, 0.55, 1.5, 2.1], soilMoisture: [0.02, 0.14, 0.48, 0.88], airHumidity: [0, 0.15, 0.68, 0.94],
     temperature: [1, 13, 29, 41], waterUse: 0.0025, nutrientUse: 0.003, maxHeight: 0.24, maxRadius: 0.36,
-    crowdingTolerance: 0.5, canopyDensity: 0.6, spreadRate: 0, litterRate: 0.002, waterStorage: 40, nightStomata: true,
+    crowdingTolerance: 0.5, canopyDensity: 0.6, spreadRate: 0, litterRate: 0.002, waterStorage: 40, nightStomata: true, prunable: false,
   },
   haworthia: {
     id: 'haworthia', name: 'Haworthia', scientific: 'Haworthiopsis attenuata', description: 'Hojas rígidas con bandas blancas. La suculenta que mejor lleva la media sombra.',
     growthRate: 0.018, light: [0.1, 0.32, 1.1, 1.7], soilMoisture: [0.02, 0.15, 0.52, 0.9], airHumidity: [0, 0.15, 0.72, 0.96],
     temperature: [2, 14, 30, 41], waterUse: 0.0022, nutrientUse: 0.003, maxHeight: 0.38, maxRadius: 0.3,
-    crowdingTolerance: 0.55, canopyDensity: 0.45, spreadRate: 0, litterRate: 0.002, waterStorage: 45, nightStomata: true,
+    crowdingTolerance: 0.55, canopyDensity: 0.45, spreadRate: 0, litterRate: 0.002, waterStorage: 45, nightStomata: true, prunable: false,
   },
 }
 

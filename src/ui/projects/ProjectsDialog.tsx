@@ -10,6 +10,7 @@ import { Dialog } from '../Dialog'
 import { download } from '../download'
 import { dayNumber } from '../format'
 import { Icon } from '../Icon'
+import { restartEffect } from '../restart'
 import { ImportButton } from './ImportButton'
 
 const date = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -32,11 +33,10 @@ function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: Pr
 
   if (pending) {
     const removing = pending === 'remove'
-    const hadFauna = Object.values(project?.start?.fauna ?? {}).some((n) => n > 0)
     return (
       <li className="grid gap-3 border-t border-line px-5 py-4 first:border-t-0">
         <p>
-          {removing ? <>¿Eliminar <strong>{title}</strong>? No se puede deshacer.</> : <>¿Reiniciar <strong>{title}</strong>? El terrario se queda como lo has construido, pero el ecosistema vuelve al día 1{hadFauna ? ', con las plantas y la fauna con las que empezó' : ', sin la fauna que se haya soltado'}. No se puede deshacer.</>}
+          {removing ? <>¿Eliminar <strong>{title}</strong>? No se puede deshacer.</> : <>¿Reiniciar <strong>{title}</strong>? {restartEffect(project?.start)}</>}
         </p>
         <div className="flex gap-2">
           <button type="button" autoFocus className={button} onClick={() => { onAsk(null); onRefocus(pending) }}>Cancelar</button>
@@ -120,13 +120,16 @@ function Row({ entry, current, pending, onAsk, onRefocus, onClose }: { entry: Pr
   )
 }
 
+/** Cada cuánto se prueba a tomar la miniatura (ms), y cuántas veces. */
+const THUMBNAIL = { every: 250, tries: 20 }
+
 export function ProjectsDialog({ onClose }: { onClose: () => void }) {
   const body = useRef<HTMLDivElement>(null)
   const entries = useProjects((s) => s.entries)
   const problem = useProjects((s) => s.problem)
   const failed = useProjects((s) => s.status === 'failed')
   const currentId = useProjects((s) => s.current?.id)
-  const { refreshEntries, goHome } = useProjects.getState()
+  const { refreshEntries, refreshThumbnail, goHome } = useProjects.getState()
   const [pending, setPending] = useState<Pending | null>(null)
   /** Cierra el diálogo nativo, que devuelve el foco a donde estaba, y él avisa con `onClose`. */
   const close = () => body.current?.closest('dialog')?.close()
@@ -138,7 +141,13 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     refreshEntries()
-  }, [refreshEntries])
+    // La lista sale al momento. La miniatura espera a que haya una imagen del terrario tal como está.
+    let tries = 0
+    const timer = setInterval(() => {
+      if (refreshThumbnail() || ++tries >= THUMBNAIL.tries) clearInterval(timer)
+    }, THUMBNAIL.every)
+    return () => clearInterval(timer)
+  }, [refreshEntries, refreshThumbnail])
 
   const leave = (discard: boolean) => {
     goHome(discard)

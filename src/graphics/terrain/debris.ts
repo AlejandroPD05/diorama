@@ -2,7 +2,9 @@ import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, InstancedM
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { fbm2, valueNoise2 } from '@/core/math'
 import { createRng, hash32, type Rng } from '@/core/rng'
+import { biomeOf } from '@/domain/biomes'
 import { CONTAINERS, isInside } from '@/domain/containers'
+import type { DioramaDesign } from '@/domain/types'
 import { detail } from '../shared/detail'
 import { smoothSurface, surfaceNormalAt, type GroundDesign } from './terrainGeometry'
 
@@ -87,6 +89,8 @@ interface Scatter {
   sink: number
   tilt: number
   castShadow: boolean
+  /** Grosor respecto al del modelo. */
+  slender?: number
   /** Distribución: rechaza un punto si devuelve false. */
   accept(rng: Rng, x: number, z: number, ponds: readonly PondZone[]): boolean
 }
@@ -97,8 +101,20 @@ const pondDistance = (x: number, z: number, ponds: readonly PondZone[]) =>
 export type DebrisKind = 'crumbs' | 'pebbles' | 'leaves' | 'twigs'
 export type DebrisMaterials = Record<DebrisKind, MeshStandardMaterial>
 
-function recipes(): Record<DebrisKind, Scatter> {
-  return {
+/** Suelo sin bosque encima: arena arriba, o un bioma seco. No caen hojas anchas ni ramas. */
+export const isBarren = (design: Pick<DioramaDesign, 'substrate' | 'biome'>): boolean =>
+  design.substrate.at(-1)?.material === 'sand' || !biomeOf(design).mossy
+
+/** Lo que cambia en un suelo sin bosque: ni una hoja, cuatro palitos descoloridos y más piedra, de más tamaños. */
+const BARREN: Partial<Record<DebrisKind, Partial<Scatter>>> = {
+  crumbs: { palette: ['#a08a68', '#8d785a', '#b39c78', '#7c6a50'] },
+  pebbles: { count: 150, size: [0.01, 0.085], bias: 2.8, palette: ['#8a7c68', '#776a58', '#a08e74', '#6a6156', '#94806a', '#b3a288', '#5f5850'] },
+  leaves: { count: 0 },
+  twigs: { count: 10, size: [0.08, 0.26], slender: 0.6, palette: ['#a48c6c', '#b59d7c', '#8f785b', '#c2ad8e'] },
+}
+
+export function recipes(barren: boolean): Record<DebrisKind, Scatter> {
+  const all: Record<DebrisKind, Scatter> = {
     crumbs: {
       geometry: lumpGeometry(1, 31, 0.42, 0.8), count: 680, size: [0.007, 0.026], bias: 2.6,
       palette: ['#38291f', '#443326', '#2d221a', '#4d3b2c', '#3b2c20'], spread: 0.25, sink: 0.35, tilt: 1.4, castShadow: false,
@@ -124,12 +140,14 @@ function recipes(): Record<DebrisKind, Scatter> {
       accept: (_, x, z, ponds) => pondDistance(x, z, ponds) > 1.02,
     },
   }
+  if (barren) for (const kind of Object.keys(BARREN) as DebrisKind[]) Object.assign(all[kind], BARREN[kind])
+  return all
 }
 
 const UP = new Vector3(0, 1, 0)
 
 /** Menudencias del suelo en cuatro InstancedMesh. Sus geometrías se liberan con `disposeDebris`. */
-export function buildDebris(design: GroundDesign, seed: number, ponds: readonly PondZone[], materials: DebrisMaterials): InstancedMesh[] {
+export function buildDebris(design: GroundDesign, seed: number, ponds: readonly PondZone[], materials: DebrisMaterials, barren: boolean): InstancedMesh[] {
   const spec = CONTAINERS[design.container]
   const hx = spec.footprint.shape === 'rect' ? spec.footprint.halfX : spec.footprint.radius
   const hz = spec.footprint.shape === 'rect' ? spec.footprint.halfZ : spec.footprint.radius
@@ -142,7 +160,7 @@ export function buildDebris(design: GroundDesign, seed: number, ponds: readonly 
   const axis = new Vector3()
   const scale = new Vector3()
   const color = new Color()
-  return (Object.entries(recipes()) as [DebrisKind, Scatter][]).map(([kind, r], order) => {
+  return (Object.entries(recipes(barren)) as [DebrisKind, Scatter][]).map(([kind, r], order) => {
     // Las migas de tierra son lo más numeroso y lo que menos se echa en falta.
     if (detail.light && kind === 'crumbs') r.count = 0
     const rng = createRng(hash32(seed, 5501 + order))
@@ -160,7 +178,7 @@ export function buildDebris(design: GroundDesign, seed: number, ponds: readonly 
       axis.set(rng.range(-1, 1), 0, rng.range(-1, 1)).normalize()
       tilt.setFromAxisAngle(axis, rng.range(-r.tilt, r.tilt))
       position.set(x, y + 0.006 - size * r.sink, z)
-      scale.set(size * rng.range(0.8, 1.2), size * rng.range(0.75, 1.15), size)
+      scale.set(size * rng.range(0.8, 1.2), size * rng.range(0.75, 1.15) * (r.slender ?? 1), size * (r.slender ?? 1))
       matrix.compose(position, align.multiply(spin).multiply(tilt), scale)
       mesh.setMatrixAt(n, matrix)
       mesh.setColorAt(n, color.set(rng.pick(r.palette)).multiplyScalar(1 + rng.range(-r.spread, r.spread)))

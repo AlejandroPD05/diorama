@@ -80,6 +80,64 @@ describe('deshacer y el ecosistema', () => {
     expect(violations(getEco())).toEqual([])
   })
 
+  it('deshacer una poda devuelve tamaño, extensión y materia orgánica, retira el suceso y no rompe la racha', () => {
+    getEco().balance.hours = 300
+    const { creeper, fern } = Object.fromEntries(Object.values(getEco().plants).map((p) => [p.species, p.id]))
+    const before = stores()
+    const plants = growth()
+    const noted = () => getEco().events.filter((e) => e.kind === 'pruning').map((e) => e.elementId)
+    expect(getEco().plants[creeper!]!.spread).toBeGreaterThan(0)
+    editor().prune([creeper!, fern!])
+    expect(editor().notice).toMatchObject({ tone: 'info', text: '2 plantas podadas. Lo cortado abona el suelo.' })
+    const after = stores()
+    const pruned = growth()
+    const events = getEco().events
+    expect(noted().sort()).toEqual([creeper, fern].sort())
+    for (let i = 0; i < 3; i++) {
+      studio().undo()
+      expect(growth()).toEqual(plants)
+      expect(largestGap(stores(), before)).toBeLessThan(1e-9)
+      expect(noted()).toEqual([])
+      studio().redo()
+      expect(growth()).toEqual(pruned)
+      expect(largestGap(stores(), after)).toBeLessThan(1e-9)
+      expect(getEco().events).toEqual(events)
+    }
+    expect(getEco().balance.hours).toBe(300)
+  })
+
+  it('deshacer una poda días después conserva la salud de ahora y el orden del registro', () => {
+    const { fern } = Object.fromEntries(Object.values(getEco().plants).map((p) => [p.species, p.id]))
+    const { size } = getEco().plants[fern!]!
+    editor().prune([fern!])
+    live(5)
+    studio().act({ type: 'water', liters: 0.05 })
+    const { health, ageDays } = getEco().plants[fern!]!
+    studio().undo()
+    expect(getEco().plants[fern!]).toMatchObject({ size, health, ageDays })
+    studio().redo()
+    const ids = getEco().events.map((e) => e.id)
+    expect(ids).toEqual(ids.toSorted((a, b) => a - b))
+    expect(violations(getEco())).toEqual([])
+  })
+
+  it('deshacer una poda cuando la planta ya ha muerto no toca lo suyo, y rehacerla tampoco', () => {
+    const { fern, creeper } = Object.fromEntries(Object.values(getEco().plants).map((p) => [p.species, p.id]))
+    const creeperSize = getEco().plants[creeper!]!.size
+    editor().prune([fern!])
+    const organic = () => getEco().cells.organic.reduce((a, b) => a + b, 0)
+    const noted = () => getEco().events.filter((e) => e.kind === 'pruning').map((e) => e.elementId)
+    const [before, { size }] = [organic(), getEco().plants[fern!]!]
+    Object.assign(getEco().plants[fern!]!, { alive: false, health: 0 })
+    for (const step of [() => studio().undo(), () => studio().redo()]) {
+      step()
+      expect(getEco().plants[fern!]!.size).toBe(size)
+      expect(organic()).toBeCloseTo(before, 9)
+      expect(noted()).toEqual([fern])
+    }
+    expect(getEco().plants[creeper!]!.size).toBe(creeperSize)
+  })
+
   it('regar entre la edición y deshacer no se pierde', () => {
     editor().select('demo-4')
     editor().remove()

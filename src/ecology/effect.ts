@@ -1,6 +1,7 @@
 import type { DioramaDesign } from '@/domain/types'
 import { gridFor } from './grid'
-import type { EcoState, FungusBody, PlantState } from './types'
+import { biomass, dropLitter } from './nutrients'
+import type { EcoEvent, EcoState, FungusBody, PlantState } from './types'
 import { totalWater } from './water'
 
 const FIELDS = ['soilWater', 'nutrients', 'organic', 'fungi', 'temperature', 'springtails', 'isopods'] as const
@@ -20,8 +21,10 @@ export interface StoreEffect {
   lost: number
   /** Hongos que la edición enterró o dejó fuera. */
   removedFungi: FungusBody[]
-  /** Cómo eran las plantas que la edición cambió de tamaño o, con `renewed`, sustituyó por otras. */
-  replacedPlants: { before: PlantState; renewed: boolean }[]
+  /** Podas que la edición anotó en el registro, y las que quitó de él al deshacerlas. */
+  prunings: { noted: EcoEvent[]; withdrawn: EcoEvent[] }
+  /** Cómo eran las plantas que la edición cambió de tamaño, podó o sustituyó por otras. */
+  replacedPlants: { before: PlantState; /** Tamaño con el que quedaron. */ size: number; kind: 'resized' | 'pruned' | 'renewed' }[]
 }
 
 function readStores(s: EcoState): StoreEffect {
@@ -29,7 +32,8 @@ function readStores(s: EcoState): StoreEffect {
   return {
     cells, ponds: { ...s.ponds }, vapor: s.air.vapor, glassWater: s.glassWater, drainageWater: s.drainageWater,
     input: s.ledger.input, lost: s.ledger.lost, removedFungi: [...s.fungi],
-    replacedPlants: Object.values(s.plants).map((p) => ({ before: { ...p }, renewed: false })),
+    prunings: { noted: s.events.filter((e) => e.kind === 'pruning'), withdrawn: [] },
+    replacedPlants: Object.values(s.plants).map((p) => ({ before: { ...p }, size: p.size, kind: 'resized' })),
   }
 }
 
@@ -40,7 +44,7 @@ function combine(a: StoreEffect, b: StoreEffect, sign: 1 | -1): StoreEffect {
   return {
     cells: Object.fromEntries(FIELDS.map((f) => [f, a.cells[f].map((v, c) => v + sign * b.cells[f][c]!)])) as Record<Field, number[]>,
     ponds, vapor: a.vapor + sign * b.vapor, glassWater: a.glassWater + sign * b.glassWater, drainageWater: a.drainageWater + sign * b.drainageWater,
-    input: a.input + sign * b.input, lost: a.lost + sign * b.lost, removedFungi: [], replacedPlants: [],
+    input: a.input + sign * b.input, lost: a.lost + sign * b.lost, removedFungi: [], prunings: { noted: [], withdrawn: [] }, replacedPlants: [],
   }
 }
 
@@ -49,19 +53,26 @@ export function measureEffect(state: EcoState, edit: () => void): StoreEffect {
   const before = readStores(state)
   edit()
   const left = new Set(state.fungi.map((f) => f.id))
+  const after = readStores(state)
+  const missingIn = (a: readonly EcoEvent[], b: readonly EcoEvent[]) => b.filter((e) => !a.some((x) => x.id === e.id))
+  const prunings = { noted: missingIn(before.prunings.noted, after.prunings.noted), withdrawn: missingIn(after.prunings.noted, before.prunings.noted) }
+  const pruned = new Set([...prunings.noted, ...prunings.withdrawn].map((e) => e.elementId))
   return {
-    ...combine(readStores(state), before, -1),
+    ...combine(after, before, -1),
+    prunings,
     removedFungi: before.removedFungi.filter((f) => !left.has(f.id)),
     replacedPlants: before.replacedPlants.flatMap(({ before: p }) => {
       const now = state.plants[p.id]
-      return now && (now.size !== p.size || now.alive !== p.alive) ? [{ before: p, renewed: now.alive !== p.alive }] : []
+      if (!now || (now.size === p.size && now.alive === p.alive)) return []
+      return [{ before: p, size: now.size, kind: now.alive !== p.alive ? 'renewed' as const : pruned.has(p.id) ? 'pruned' as const : 'resized' as const }]
     }),
   }
 }
 
 export const addEffects = (a: StoreEffect, b: StoreEffect): StoreEffect => ({ ...combine(a, b, 1), removedFungi: [...a.removedFungi, ...b.removedFungi],
+  prunings: { noted: [...a.prunings.noted, ...b.prunings.noted], withdrawn: [...a.prunings.withdrawn, ...b.prunings.withdrawn] },
   // De un cambio continuo cuenta cómo era la planta al empezar.
-  replacedPlants: [...a.replacedPlants, ...b.replacedPlants.filter((p) => !a.replacedPlants.some((q) => q.before.id === p.before.id))],
+  replacedPlants: [...a.replacedPlants.map((p) => ({ ...p, size: b.replacedPlants.find((q) => q.before.id === p.before.id)?.size ?? p.size })), ...b.replacedPlants.filter((p) => !a.replacedPlants.some((q) => q.before.id === p.before.id))],
 })
 
 /** Retira de los depósitos el efecto de una edición. Después hay que reconciliar con el diseño recuperado. */
@@ -69,6 +80,12 @@ export function reverseEffect(state: EcoState, design: DioramaDesign, effect: St
   const grid = gridFor(design)
   const balance = () => state.ledger.input - state.ledger.lost - totalWater(state)
   const owed = balance()
+  // Una planta podada que ha muerto después se queda como está: lo cortado sigue en el suelo y su poda, en el registro.
+  const settled = effect.replacedPlants.filter((p) => p.kind === 'pruned' && state.plants[p.before.id]?.alive === false)
+  for (const { before, size } of settled) {
+    const g = grid.plants.find((p) => p.id === before.id)
+    if (g) dropLitter(state, grid, g, biomass(g, before.size) - biomass(g, size))
+  }
   const { cells } = state
   for (const f of FIELDS) {
     for (let c = 0; c < cells[f].length; c++) {
@@ -91,12 +108,20 @@ export function reverseEffect(state: EcoState, design: DioramaDesign, effect: St
   state.ledger.lost -= effect.lost
   const present = new Set(state.fungi.map((f) => f.id))
   state.fungi.push(...effect.removedFungi.filter((f) => !present.has(f.id)))
-  for (const { before: p, renewed } of effect.replacedPlants) {
+  const pending = (e: EcoEvent) => !settled.some((p) => p.before.id === e.elementId)
+  const [noted, withdrawn] = [effect.prunings.noted.filter(pending), effect.prunings.withdrawn.filter(pending)]
+  if (noted.length || withdrawn.length) {
+    // El registro no debe contar una poda que ya no existe. Rehacerla la devuelve a su sitio.
+    const kept = state.events.filter((e) => !noted.some((x) => x.id === e.id) && !withdrawn.some((x) => x.id === e.id))
+    state.events = [...kept, ...withdrawn].sort((a, b) => a.id - b.id)
+  }
+  for (const { before: p, kind } of effect.replacedPlants) {
     const now = state.plants[p.id]
     // Si solo cambió de tamaño, lo que le haya pasado después es suyo: ni recupera la salud ni resucita.
-    if (!now || (!renewed && !now.alive)) continue
-    state.plants[p.id] = renewed ? { ...p } : { ...now, size: p.size, leaves: p.leaves }
-    state.balance.hours = 0
+    if (!now || (kind !== 'renewed' && !now.alive)) continue
+    state.plants[p.id] = kind === 'renewed' ? { ...p } : { ...now, size: p.size, leaves: p.leaves, ...(kind === 'pruned' ? { spread: p.spread } : {}) }
+    // Podar y replantar son cuidados y no rompen la racha: deshacerlos, tampoco.
+    if (kind === 'resized') state.balance.hours = 0
   }
   // Si parte de lo añadido ya se había gastado, no se puede retirar: la diferencia se anota en el balance.
   const excess = balance() - owed

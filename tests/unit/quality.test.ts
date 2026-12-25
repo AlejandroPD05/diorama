@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startTuning, stepsFor, tune, type Tuning } from '../../src/graphics/pace/tuner'
+import { loadPreferences, savePreferences } from '../../src/state/preferences'
 import { qualityOf } from '../../src/state/quality'
 import { browserHelp } from '../../src/ui/quality/browser'
+import { MemoryStorage } from './storage'
 
 const last = stepsFor(1.75).length - 1
 /** Pasa una serie de segundos por el ajuste; `fpsAt` da los fotogramas de cada escalón. */
@@ -56,6 +58,20 @@ describe('calidad elegida', () => {
     expect(qualityOf({ choice: 'auto', software: true, struggling: false })).toBe('light')
     expect(qualityOf({ choice: 'auto', software: false, struggling: true })).toBe('light')
     expect(qualityOf({ choice: 'high', software: true, struggling: true })).toBe('high')
+  })
+})
+
+describe('línea sobre el dibujo por procesador', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('se da por leída una vez, y las preferencias guardadas antes de que existiera siguen valiendo', () => {
+    const storage = new MemoryStorage()
+    vi.stubGlobal('localStorage', storage)
+    storage.setItem('diorama.preferences.v1', JSON.stringify({ theme: 'dark', quality: 'light', sound: true, guidesSeen: ['demo'] }))
+    expect(loadPreferences()).toEqual({ theme: 'dark', quality: 'light', sound: true, guidesSeen: ['demo'], softwareNoticeSeen: false })
+    savePreferences({ softwareNoticeSeen: true })
+    savePreferences({ theme: 'light' })
+    expect(loadPreferences()).toMatchObject({ theme: 'light', quality: 'light', softwareNoticeSeen: true })
   })
 })
 

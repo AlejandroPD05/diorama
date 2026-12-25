@@ -21,3 +21,14 @@ export function streakLabel(hours: number): string {
 }
 
 export const nextMilestone = (hours: number): number | null => BALANCE_MILESTONES.find((d) => d * 24 > hours) ?? null
+
+/** Camino recorrido (0–1) desde la marca anterior hasta la siguiente; 1 si no quedan. */
+export function milestoneProgress(hours: number): number {
+  const next = nextMilestone(hours)
+  if (next === null) return 1
+  const last = BALANCE_MILESTONES.findLast((d) => d < next) ?? 0
+  return (hours / 24 - last) / (next - last)
+}
+
+/** Todas las marcas, con las que ha superado la mejor racha. */
+export const milestones = (best: number) => BALANCE_MILESTONES.map((days) => ({ days, reached: best >= days * 24 }))

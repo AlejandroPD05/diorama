@@ -12,7 +12,7 @@ const inject = (shader: WebGLProgramParametersWithUniforms, attribute: string, c
   v = put(v, '#include <begin_vertex>', `#include <begin_vertex>\nvData = ${attribute};\nvLocal = position;\nvUpWorld = mat3(modelMatrix) * normal;\n#ifdef HARD_WOOD\nvGrain = uv;\n#else\nvGrain = vec2(0.0);\n#endif`)
   shader.vertexShader = v
   let f = shader.fragmentShader
-  f = put(f, '#include <common>', `#include <common>\n${NOISE3_PARS}\nvarying vec3 vData; varying vec3 vLocal; varying vec3 vUpWorld; varying vec2 vGrain; uniform vec3 uGhost; uniform float uGhostAmount; uniform float uMossy; uniform mat3 normalMatrix;`)
+  f = put(f, '#include <common>', `#include <common>\n${NOISE3_PARS}\nvarying vec3 vData; varying vec3 vLocal; varying vec3 vUpWorld; varying vec2 vGrain; uniform vec3 uGhost; uniform float uGhostAmount; uniform float uMossy; uniform float uVigor; uniform mat3 normalMatrix;`)
   f = put(f, '#include <color_fragment>', color)
   f = put(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
   // El relieve fino viene del gradiente del ruido 3D: sin uv, sin costuras y estable al alejarse.
@@ -21,8 +21,9 @@ const inject = (shader: WebGLProgramParametersWithUniforms, attribute: string, c
   shader.fragmentShader = f
 }
 
-/** Verdín y tierra compartidos por piedra y madera. */
+/** Verdín y tierra compartidos por piedra y madera. El verdín reseco se retira desde los bordes y queda en costra pajiza. */
 const GROWTH = /* glsl */ `
+  float parched = 1.0 - uVigor;
   float upward = normalize(vUpWorld).y;
   vec4 patchN = noise3(vLocal * 0.9 + 0.17);
   vec4 fuzz = noise3(vLocal * 11.0) * 0.55 + noise3(vLocal * 33.0 + 0.4) * 0.6;
@@ -52,8 +53,8 @@ const ROCK_COLOR = /* glsl */ `
   stone *= mix(0.32, 1.08, vData.x);
   // Verdín en lo alto y en las grietas; humedad y tierra junto al suelo.
   float height = vData.z > 1.5 ? 0.2 : vLocal.y;
-  float algae = smoothstep(0.1, 0.75, upward * 0.55 + patchN.w * 0.75 + (0.62 - vData.x) * 0.9 + fuzz.w * 0.18) * step(vData.z, 1.5) * uMossy;
-  stone = mix(stone, vec3(0.105, 0.125, 0.042) * (0.85 + 0.6 * fuzz.w), algae * 0.72);
+  float algae = smoothstep(0.1 + 0.22 * parched, 0.75 + 0.22 * parched, upward * 0.55 + patchN.w * 0.75 + (0.62 - vData.x) * 0.9 + fuzz.w * 0.18) * step(vData.z, 1.5) * uMossy;
+  stone = mix(stone, mix(vec3(0.105, 0.125, 0.042), vec3(0.2, 0.18, 0.125), parched) * (0.85 + 0.6 * fuzz.w), algae * 0.72);
   float soil = smoothstep(0.03, -0.09, height + patchN.w * 0.07 + fuzz.w * 0.02);
   stone = mix(stone, vec3(0.052, 0.036, 0.024) * (1.0 + 0.5 * fuzz.w), soil * 0.85);
   diffuseColor.rgb = max(stone, vec3(0.012));
@@ -79,8 +80,8 @@ const WOOD_COLOR = /* glsl */ `
   vec3 timber = drift > 0.7 ? silver : (drift > 0.3 ? root : bark);
   vec3 heart = mix(vec3(0.085, 0.05, 0.028), vec3(0.34, 0.22, 0.125), clamp(0.42 + fibre.w * 0.55 + fine.w * 0.4, 0.0, 1.0)) * mix(0.12, 1.1, vData.x);
   timber = mix(timber, heart, exposed);
-  float algae = smoothstep(0.18, 0.8, upward * 0.7 + patchN.w * 0.8 + fuzz.w * 0.16 - drift * 0.55) * (1.0 - exposed * 0.7) * uMossy;
-  timber = mix(timber, vec3(0.1, 0.12, 0.038) * (0.8 + 0.7 * fuzz.w), algae * 0.75);
+  float algae = smoothstep(0.18 + 0.22 * parched, 0.8 + 0.22 * parched, upward * 0.7 + patchN.w * 0.8 + fuzz.w * 0.16 - drift * 0.55) * (1.0 - exposed * 0.7) * uMossy;
+  timber = mix(timber, mix(vec3(0.1, 0.12, 0.038), vec3(0.175, 0.155, 0.105), parched) * (0.8 + 0.7 * fuzz.w), algae * 0.75);
   float soil = smoothstep(0.05, -0.1, vLocal.y + 0.05 * patchN.w + 0.06 * step(drift, 0.3) * 1.0);
   timber = mix(timber, vec3(0.045, 0.031, 0.021), soil * 0.7);
   diffuseColor.rgb = max(timber, vec3(0.008));
@@ -88,11 +89,11 @@ const WOOD_COLOR = /* glsl */ `
   vec3 bump = (chip.xyz * 0.3 + strand.xyz * vec3(0.05, 0.5, 0.5)) * (1.0 - drift) + fuzz.xyz * 0.2 + noise3(vLocal * 31.0).xyz * 0.16;
 `
 
-/** `mossy` va de 0 (limpio) a 1 (con verdín) y se comparte entre los materiales de la escena. */
-export function hardMaterial(kind: 'rock' | 'wood', noise: Data3DTexture, mossy: IUniform<number>, ghost: GhostTint = null): MeshStandardMaterial {
+/** `mossy` va de 0 (limpio) a 1 (con verdín) y `vigor`, de 0 (verdín reseco) a 1 (lozano). Se comparten entre los materiales de la escena. */
+export function hardMaterial(kind: 'rock' | 'wood', noise: Data3DTexture, mossy: IUniform<number>, vigor: IUniform<number>, ghost: GhostTint = null): MeshStandardMaterial {
   const wood = kind === 'wood'
   const m = new MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: wood ? DoubleSide : FrontSide })
-  const uniforms: Record<string, IUniform> = { ...ghostUniforms(ghost), uNoise: { value: noise }, uMossy: mossy }
+  const uniforms: Record<string, IUniform> = { ...ghostUniforms(ghost), uNoise: { value: noise }, uMossy: mossy, uVigor: vigor }
   if (wood) m.defines = { ...m.defines, HARD_WOOD: '' }
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)

@@ -1,6 +1,7 @@
 import { Group, Vector3, type Material } from 'three'
 import { clamp01, lerp, valueNoise2 } from '@/core/math'
 import { createRng, hash32 } from '@/core/rng'
+import { biomeOf } from '@/domain/biomes'
 import { footprintHalfExtent, isInside } from '@/domain/containers'
 import type { DioramaDesign } from '@/domain/types'
 import { GRID_SIZE, type EcoState } from '@/ecology/types'
@@ -33,15 +34,20 @@ const CANDIDATES = 620
 const HUMUS = 0.25
 /** Hojarasca (unidades/dm²) que cubre ~63 % del suelo. */
 const LITTER_SCALE = 2.6
+/** Restos de un terrario árido: hojitas de crasa secas, no hojarasca de bosque. */
+const ARID = { size: 0.45, width: 0.6, brown: 0.35 }
+const FOREST = { size: 1, width: 1, brown: 1 }
 
 /** Hojas secas en el suelo; cuántas se ven en cada zona depende de la materia orgánica de su celda. */
 export class LitterSystem {
   readonly group = new Group()
   private readonly resources: FloraResources = floraResources.retain()
   private readonly material: Material = createLitterMaterial(this.resources)
+  private readonly aridMaterial: Material = createLitterMaterial(this.resources, true)
   private readonly pool = new SlotPool(this.resources.litter, this.material, { depth: this.resources.leafDepth, name: 'leaf-litter' })
   private readonly sink = new InstanceSink()
   private leaves: Fallen[] = []
+  private look = FOREST
   private density = new Float32Array(GRID_SIZE * GRID_SIZE)
   private cellArea = 1
   private timer = 0
@@ -55,7 +61,9 @@ export class LitterSystem {
 
   setDesign(design: DioramaDesign): void {
     const relief = reliefOf(design)
-    const key = `${relief.key}|${design.seed}|${design.elements.filter((e) => e.category === 'water').map((e) => [e.x, e.z, e.scale, e.yOffset].join()).join(';')}`
+    this.look = biomeOf(design).mossy ? FOREST : ARID
+    this.pool.mesh.material = this.look === ARID ? this.aridMaterial : this.material
+    const key = `${relief.key}|${design.seed}|${this.look.size}|${design.elements.filter((e) => e.category === 'water').map((e) => [e.x, e.z, e.scale, e.yOffset].join()).join(';')}`
     if (key === this.key) return
     this.key = key
     const half = footprintHalfExtent(design.container)
@@ -107,12 +115,13 @@ export class LitterSystem {
     if (!change) return
     this.dirty = false
     this.sink.reset()
+    const { size, width, brown } = this.look
     const p = new Vector3()
     for (const l of this.leaves) {
       const grown = clamp01((this.density[l.cell]! - l.threshold) / 0.05)
       if (grown <= 0) continue
-      const s = l.size * (0.4 + 0.6 * grown)
-      emitFree(this.sink, p.set(l.x, l.y, l.z), l.dir, l.up, s, s, s, [l.arch, l.curl, l.fold, l.phase], [0, l.brown, l.young, 0.55 + 0.45 * l.phase], l.y, 0)
+      const s = l.size * size * (0.4 + 0.6 * grown)
+      emitFree(this.sink, p.set(l.x, l.y, l.z), l.dir, l.up, s * width, s, s, [l.arch, l.curl, l.fold, l.phase], [0, l.brown * brown, l.young, 0.55 + 0.45 * l.phase], l.y, 0)
     }
     this.pool.set('litter', this.sink)
   }
@@ -120,6 +129,7 @@ export class LitterSystem {
   dispose(): void {
     this.pool.dispose()
     this.material.dispose()
+    this.aridMaterial.dispose()
     floraResources.release()
   }
 }

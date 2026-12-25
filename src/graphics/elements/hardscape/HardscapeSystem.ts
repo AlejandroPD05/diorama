@@ -49,8 +49,10 @@ export class HardscapeSystem {
   private readonly solid: boolean
   private readonly ghost: GhostTint
   private readonly mossy = { value: 1 }
-  /** 1 = musgo lozano, 0 = reseco. Negativo hasta la primera lectura. */
-  private vigor = -1
+  /** 1 = musgo y verdín lozanos, 0 = resecos. */
+  private readonly vigor = { value: 1 }
+  /** Hasta la primera lectura no hay de dónde partir para suavizar. */
+  private read = false
 
   constructor(preview = false) {
     const ghost = preview ? createGhostTint() : null
@@ -58,8 +60,8 @@ export class HardscapeSystem {
     this.resources = floraResources.retain()
     this.group.name = 'hardscape'
     this.solid = !preview
-    this.rock = hardMaterial('rock', this.resources.noise, this.mossy, ghost)
-    this.wood = hardMaterial('wood', this.resources.noise, this.mossy, ghost)
+    this.rock = hardMaterial('rock', this.resources.noise, this.mossy, this.vigor, ghost)
+    this.wood = hardMaterial('wood', this.resources.noise, this.mossy, this.vigor, ghost)
     this.mossMaterial = createMossMaterial(this.resources, ghost)
     this.moss = new SlotPool(this.resources.tuft, this.mossMaterial, { castShadow: false, name: 'hardscape-moss' })
     this.group.add(this.moss.mesh)
@@ -84,8 +86,9 @@ export class HardscapeSystem {
   update(eco: EcoState | null, dt: number): void {
     if (!eco) return
     const target = smoothstep(0.06, 0.34, meanMoisture(eco))
-    this.vigor = this.vigor < 0 ? target : this.vigor + (target - this.vigor) * Math.min(1, dt * 2)
-    this.mossMaterial.color.lerpColors(PARCHED, LUSH, this.vigor)
+    this.vigor.value += (target - this.vigor.value) * (this.read ? Math.min(1, dt * 2) : 1)
+    this.read = true
+    this.mossMaterial.color.lerpColors(PARCHED, LUSH, this.vigor.value)
   }
 
   dispose(): void {

@@ -56,6 +56,42 @@ describe('editor', () => {
     expect(studio().design.elements).toHaveLength(4)
   })
 
+  it('recién colocado algo no hay problema que enseñar hasta que se mueve el siguiente', () => {
+    editor().startPlacing('fittonia')
+    editor().hover(-0.7, 0.3)
+    editor().commitDraft()
+    expect(editor().planted).toBe(studio().design.elements.at(-1)!.id)
+    expect(editor().draft?.problem).toBeNull()
+    // Ni cambiar otra cosa ni el temblor del ratón lo traen de vuelta.
+    studio().setEnvironment({ ventilation: 0.3 })
+    editor().glide(-0.69, 0.3)
+    expect(editor()).toMatchObject({ planted: expect.any(String), draft: { problem: null } })
+    editor().glide(-0.3, 0.7)
+    expect(editor()).toMatchObject({ planted: null, draft: { problem: null } })
+    editor().hover(-0.7, 0.3)
+    expect(editor().draft?.problem?.reason).toBe('overlap')
+  })
+
+  it('deshacer lo recién colocado deja el sitio listo para otro', () => {
+    editor().startPlacing('fittonia')
+    editor().hover(-0.7, 0.3)
+    editor().commitDraft()
+    studio().undo()
+    expect(editor()).toMatchObject({ planted: null, draft: { problem: null } })
+  })
+
+  it('el aviso de que algo no cabe se va al cambiar el diseño; los demás, no', () => {
+    studio().setDesign(createEmptyDesign('dome', 5))
+    editor().startPlacing('fern')
+    editor().commitDraft()
+    expect(editor().notice).toMatchObject({ tone: 'problem', text: expect.stringContaining('sustrato') })
+    editor().setSubstrate([{ material: 'soil', thickness: 0.5 }])
+    expect(editor().notice).toBeNull()
+    editor().notify('Otra cosa.')
+    editor().setSubstrate([{ material: 'soil', thickness: 0.6 }])
+    expect(editor().notice?.text).toBe('Otra cosa.')
+  })
+
   it('una transformación imposible no cambia nada y lo explica', () => {
     editor().select('r')
     editor().transform({ x: 1.6 })
@@ -246,6 +282,8 @@ describe('riego en un punto', () => {
     expect(moisture(0.8)).toBeGreaterThan(near)
     expect(moisture(-0.8)).toBe(far)
     expect(getEco().events.at(-1)).toMatchObject({ kind: 'watering', data: { liters: 0.02 } })
+    expect(editor().pour!.from).toBeCloseTo(near, 12)
+    expect(editor().pour!.to).toBeCloseTo(moisture(0.8), 12)
   })
   it('no apunta fuera del recipiente, y cada forma de regar recuerda su cantidad', () => {
     editor().setTool({ kind: 'water' })
@@ -280,5 +318,25 @@ describe('riego en un punto', () => {
     editor().setTool({ kind: 'water' })
     editor().startPlacing('fern')
     expect(editor().aim).toBeNull()
+  })
+})
+
+describe('lo que se acaba de soltar', () => {
+  it('sigue apuntado hasta que se ve, y deshacer lo olvida', () => {
+    studio().setDesign(createDemoDesign('tropical'))
+    editor().reset()
+    editor().startPlacing('fern')
+    const { id } = editor().draft!.element
+    editor().commitDraft()
+    expect(editor().landing?.id).toBe(id)
+    editor().land()
+    expect(editor().landing).toBeNull()
+    editor().cancelDraft()
+
+    editor().startPlacing('fern')
+    editor().commitDraft()
+    expect(editor().landing).not.toBeNull()
+    studio().undo()
+    expect(editor().landing).toBeNull()
   })
 })

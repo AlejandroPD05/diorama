@@ -18,7 +18,8 @@ import {
   ADDED_SUBSTRATE_SATURATION, FERTILE_DENSITY, INITIAL_DRAINAGE_FILL, INITIAL_FILM, INITIAL_FUNGI, INITIAL_HUMIDITY, INITIAL_MOISTURE_VARIATION,
   INITIAL_PLANT_SIZE, INITIAL_START_MINUTES,
 } from './params'
-import { createPlant, refreshStress, updatePlants } from './plants'
+import { createPlant, refreshStress, surroundings, updatePlants } from './plants'
+import { prune } from './prune'
 import { type EcoAction, type EcologyEngine, type EcoState, type EcoSummary, GRID_SIZE, STEP_MINUTES } from './types'
 import { balancePonds, irrigate, moistureAround, moveSoilWater, returnCondensate, totalWater } from './water'
 
@@ -149,7 +150,8 @@ export function applyEcoAction(state: EcoState, design: DioramaDesign, action: E
     state.drainageWater = Math.min(state.drainageWater, grid.drainageCapacity)
     state.ledger.lost += liters
     if (liters > 0) recordDrainage(state, liters)
-  } else if (action.type !== 'fertilize') adjust(state, design, action)
+  } else if (action.type === 'prune') prune(state, grid, action.ids)
+  else if (action.type !== 'fertilize') adjust(state, design, action)
   else if (Number.isFinite(action.units) && action.units > 0) {
     const share = action.units / grid.active.length
     for (const c of grid.active) state.cells.nutrients[c] += share
@@ -159,6 +161,16 @@ export function applyEcoAction(state: EcoState, design: DioramaDesign, action: E
 }
 
 export const soilMoistureAt = (state: EcoState, design: DioramaDesign, x: number, z: number, radius: number): number => moistureAround(state, gridFor(design), x, z, radius)
+
+/** Lo que recibe una planta donde está; null si no existe. */
+export function plantConditions(state: EcoState, design: DioramaDesign, id: string): { light: number; soil: number; air: number; temperature: number } | null {
+  const grid = gridFor(design)
+  const geometry = grid.plants.find((g) => g.id === id)
+  const plant = state.plants[id]
+  if (!geometry || !plant) return null
+  const { soil, humidity, temperature } = surroundings(state, grid, geometry)
+  return { light: plant.lightAverage, soil, air: humidity, temperature }
+}
 
 /** Abono que sube la fertilidad media en `rise` (1 = suelo fértil). */
 export const fertilizerUnits = (design: DioramaDesign, rise: number): number => rise * FERTILE_DENSITY * gridFor(design).activeArea

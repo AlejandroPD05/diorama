@@ -76,7 +76,9 @@ function plantFactors(state: EcoState, grid: Grid, previous: Previous, roomLight
     const worst = list[0]!
     // La mala salud se achaca al factor que manda en esa planta.
     const health = Math.min(1, ...list.filter((x) => x.plant.limiting === kind).map((x) => x.plant.health))
-    const { stress } = worst
+    // La tensión por falta de espacio tiene un techo propio de cada especie (1 − crowdingTolerance): en las sensibles roza
+    // el umbral aunque la planta esté sana. Solo es grave si le cuesta la salud.
+    const stress = kind === 'crowding' ? 0 : worst.stress
     const severity: Severity =
       stress >= SEVERITY.critical.stress || health < SEVERITY.critical.health ? 'critical'
       : stress >= SEVERITY.warning.stress || health < SEVERITY.warning.health ? 'warning' : 'notice'

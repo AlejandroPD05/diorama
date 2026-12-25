@@ -31,6 +31,7 @@ ESLint impide que `core`, `domain` y `ecology` importen React, Three, Zustand o 
 2. Cada paso llama a `stepEcosystem(eco, design)`.
 3. Los componentes 3D leen `getEco()` en `useFrame` y suavizan. No provocan renders de React.
 4. La interfaz recibe una instantánea (`snapshot`) como máximo cuatro veces por segundo.
+5. En un avance de días, `state/skip.ts` apunta lo ocurrido y dice si hay que detenerse; el mismo bucle lo abre y lo cierra, y pausa con la última muerte. `ui/skip.ts` y `ui/SkipReport.tsx` lo cuentan.
 
 Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agua → React propaga el diseño y cada sistema gráfico actualiza solo lo que cambió.
 
@@ -43,8 +44,8 @@ Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agu
 ## Editor
 
 - `domain/catalog.ts`: qué se puede colocar. `domain/extent.ts`: envolventes y macizos. `domain/placement.ts`: validación, hueco libre y cambio de recipiente. `domain/ponds.ts`: excavación y relleno de charcas. Todo puro y probado sin navegador.
-- `state/editor.ts`: herramienta activa, selección y borrador (`draft`, el elemento en vilo). Toda edición del usuario pasa por `useStudio.edit`, que la registra en `state/history.ts`. `setDesign` no deja rastro en el historial.
-- Cada paso del historial guarda también su efecto sobre los depósitos (`ecology/effect.ts`): deshacer lo resta y rehacer lo suma, haya pasado o no el tiempo.
+- `state/editor.ts`: herramienta activa, selección y borrador (`draft`, el elemento en vilo). Toda edición del usuario pasa por `useStudio.edit`, que la registra en `state/history.ts`. `setDesign` no deja rastro en el historial. `planted` es lo último colocado: mientras el puntero sigue encima, `glide` no mueve el borrador ni avisa. `landing` es lo último soltado: en ligera se dibuja como guía hasta que `LightPace` lo da por visto (`land`).
+- Cada paso del historial guarda también su efecto sobre los depósitos (`ecology/effect.ts`): deshacer lo resta y rehacer lo suma, haya pasado o no el tiempo. Dice también cómo cambió cada planta (tamaño, poda o renovación) y lleva los sucesos de poda.
 - Los cambios continuos comparten clave (`gesto:n` en arrastres) y se deshacen de una vez.
 - `graphics/editor/`: `useSceneEditing` traduce el puntero y las flechas; `SelectionMarker` y `GroundRing` dibujan las guías.
 - `ui/library/`, `ui/Inspector.tsx` y `ui/useEditorKeys.ts`: biblioteca, propiedades y atajos.
@@ -55,12 +56,12 @@ Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agu
 - `state/layout.ts` decide si los paneles son laterales u hojas. Su condición es la contraria de la variante `studio` de `styles.css`: hay que cambiar las dos a la vez. `short` es para alturas de menos de 560 px.
 - `ui/focus.ts`: `useFocusReturn` lleva el foco a un panel cuando desaparece el control que lo tenía.
 - `state/quality.ts`: calidad elegida y detección de dibujo por software. `graphics/shared/detail.ts` la lleva a los constructores de mallas; cambiarla monta otra escena.
-- `graphics/pace/`: `FullPace` mide y ajusta resolución y sombras (`tuner.ts`, sin Three); `LightPace` dibuja a demanda. `KeyView` dibuja una vista por trozos (`chunks.ts`, sin Three) con su profundidad; `Relief` la mira desde otra posición; `ring.ts` (sin Three) y `orbit.ts` deciden qué vistas preparar; `Surroundings` pone la mesa guardada y el fondo, y `Glass`, el cristal en vivo. Las mallas nuevas se reparten por capas según `renderOrder` (`layersOf`). Quien pinte en el lienzo algo que no es la vista debe marcar `pace.repaint`. Mientras `pace.exposing`, `SceneLighting` no mueve la luz.
+- `graphics/pace/`: `FullPace` mide y ajusta resolución y sombras (`tuner.ts`, sin Three); `LightPace` dibuja a demanda. `KeyView` dibuja una vista por trozos (`chunks.ts`, sin Three) con su profundidad; `Relief` la mira desde otra posición; `ring.ts` (sin Three) y `orbit.ts` deciden qué vistas preparar; `Surroundings` pone la mesa guardada y el fondo, y `Glass`, el cristal en vivo. Las mallas nuevas se reparten por capas según `renderOrder` (`layersOf`). Quien pinte en el lienzo algo que no es la vista debe marcar `pace.repaint`. Mientras `pace.exposing`, `SceneLighting` no mueve la luz; mientras `pace.racing`, la lleva de golpe a su hora. `renewal.ts` (sin Three) decide cuándo hace falta otra imagen porque ha pasado el tiempo. `pace.portrait` compone la miniatura con lo ya dibujado.
 - `graphics/framing.ts`: encuadre del recipiente, común a la cámara y a las miniaturas.
 
 ## Riego y suelo
 
-- Herramienta `water` de `state/editor.ts`: punto (`aim`), dosis y último riego (`pour`), que `graphics/water/WaterDrops.tsx` ilustra. El agua la reparte `ecology/water.ts`.
+- Herramienta `water` de `state/editor.ts`: punto (`aim`), dosis y último riego (`pour`), con la humedad de antes y después, que `graphics/water/WaterDrops.tsx` ilustra dentro de `editor-overlay`. El agua la reparte `ecology/water.ts`; `soilAfterWatering` y `litersFor` prevén un riego sobre una copia.
 - `terrain/contactField.ts` dibuja la sombra de contacto en una textura de 192²; `terrain/ecoField.ts`, la humedad y la materia orgánica.
 - `terrain/bakeGround.ts` calcula las texturas del suelo sin depender de Three; `bakeGround.worker.ts` lo ejecuta en otro hilo.
 - Los materiales del suelo se crean una vez. `applyGround` cambia sus uniformes; rehacerlos obligaría a recompilar.
@@ -70,19 +71,22 @@ Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agu
 - `ecology/history.ts` toma una muestra por hora; `ecology/diagnosis.ts` actualiza `EcoState.diagnoses`; `ecology/assessment.ts` calcula salud, estabilidad y evolución. El motor da causas y cifras, nunca frases.
 - `ui/diagnosis.ts` y `ui/history/events.ts` las ponen en palabras. Un tipo nuevo de diagnóstico o de suceso no compila hasta tener su texto.
 - `ui/history/series.ts`: periodos, resúmenes de 24 h y escalas, sin React. `Chart.tsx` solo dibuja.
+- `plantConditions` (`ecology/engine.ts`) da lo que recibe cada planta; `needsOf` y `describeNeed` (`ui/vegetation.ts`) lo comparan con lo que pide, y `ui/PlantNeeds.tsx` lo enseña.
+- `ui/deaths.ts` (sin React) cuenta de qué murieron las plantas; `ui/Aftermath.tsx` y `ui/ReplaceDead.tsx` ofrecen salidas.
+- `ui/Transport.tsx`: pausa y velocidades, comunes a la barra del tiempo y a `ui/ObserveBar.tsx`.
 - `ui/Dialog.tsx`: base de los diálogos (foco, Esc y cierre al pulsar fuera).
 
 ## Modos y proyecciones
 
 - El modo es del proyecto (`Project.mode`) y vive en `useStudio`. En el creativo, `startSimulation` no avanza el reloj y `getSceneLight` da a la escena la hora elegida.
-- `ecology/balance.ts` cuenta la racha; `ecology/adjust.ts`, las intervenciones que no existen en un terrario real. `useStudio.shape` aplica las que se pueden deshacer.
+- `ecology/balance.ts` cuenta la racha; `ecology/adjust.ts`, las intervenciones que no existen en un terrario real. `useStudio.shape` aplica las que se pueden deshacer. `ecology/prune.ts`, la poda, que sí existe, también pasa por ahí.
 - `ecology/projection.ts` avanza una copia con el mismo motor. `state/projection.ts` lanza un worker por futuro y descarta el resultado si el ecosistema se sustituye (`epoch`).
 - `ui/projection/outcome.ts` une lo medido y lo previsto sin mezclar tramos. El color `hypothesis` es exclusivo de lo calculado.
 - `ui/history/Plot.tsx`: ejes comunes a historial y proyecciones.
 
 ## Proyectos
 
-- `persistence/project.ts`: formato, `serializeProject` y `parseProject`. Este último valida todo y nunca lanza: devuelve el proyecto o el motivo (`damaged`, `newer`).
+- `persistence/project.ts`: formato, `serializeProject` y `parseProject`. Este último valida todo, también que las cifras sean posibles, y nunca lanza: devuelve el proyecto o el motivo (`damaged`, `newer`).
 - `persistence/store.ts`: `ProjectStore` sobre `localStorage`, con comprobación de revisión y tres fallos posibles (`full`, `unavailable`, `conflict`).
 - `state/projects.ts`: proyecto abierto, estado del guardado, operaciones y `startAutosave`. El contenido vivo sigue en `useStudio` y en `getEco()`; `useStudio.load` sustituye ambos.
 - `useStudio.changes` sube con cada decisión del usuario; el paso del tiempo se detecta comparando `eco.minutes`.

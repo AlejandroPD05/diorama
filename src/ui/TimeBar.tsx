@@ -3,11 +3,13 @@ import { DEFAULT_ENVIRONMENT } from '@/domain/demo'
 import type { EnvironmentSettings } from '@/domain/types'
 import { daylightAt } from '@/ecology/daylight'
 import { MINUTES_PER_DAY } from '@/ecology/types'
-import { SPEEDS } from '@/state/clock'
 import { hasSheet, useLayout } from '@/state/layout'
+import { useSkip } from '@/state/skip'
 import { useStudio } from '@/state/studio'
 import { clockTime, dayNumber } from './format'
 import { Icon } from './Icon'
+import { SkipReport } from './SkipReport'
+import { PlayButton, Speeds } from './Transport'
 
 /** Cinta de 24 h con la luz real que recibe el recipiente según el fotoperiodo y la intensidad. */
 function DayRibbon({ minutes, environment }: { minutes: number; environment: EnvironmentSettings }) {
@@ -62,37 +64,28 @@ function ClockBar({ onOpenHistory }: { onOpenHistory: () => void }) {
   const sheet = useLayout(hasSheet)
   const minutes = useStudio((s) => s.snapshot.minutes)
   const environment = useStudio((s) => s.design.environment)
-  const queued = useStudio((s) => s.snapshot.queuedMinutes)
-  const paused = useStudio((s) => s.paused)
-  const speed = useStudio((s) => s.speed)
-  const setPaused = useStudio((s) => s.setPaused)
-  const setSpeed = useStudio((s) => s.setSpeed)
+  const target = useSkip((s) => s.target)
+  const reported = useSkip((s) => s.report !== null)
   const skipDays = useStudio((s) => s.skipDays)
   return (
     <section data-chrome="bottom" aria-label="Tiempo" className={`${bar} ${sheet ? 'short:hidden' : ''}`}>
-      <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Reanudar' : 'Pausar'}
-        className="grid size-11 place-items-center rounded-full bg-forest text-on-forest hover:opacity-90 active:translate-y-px">
-        <Icon name={paused ? 'play' : 'pause'} />
-      </button>
+      <PlayButton />
       <div className="min-w-24">
         <p className="tabular text-[22px] leading-none font-bold">{clockTime(minutes)}</p>
         <p className="tabular mt-1 text-muted">Día {dayNumber(minutes)}</p>
       </div>
-      <div className="min-w-16 grow sm:min-w-32"><DayRibbon minutes={minutes} environment={environment} /></div>
-      <div role="group" aria-label="Velocidad" className="flex max-sm:order-1 max-sm:grow">
-        {SPEEDS.map((s) => (
-          <button key={s} type="button" aria-pressed={speed === s} onClick={() => setSpeed(s)}
-            className={`tabular h-10 rounded-md px-2.5 font-medium ${speed === s ? 'bg-ink text-paper' : 'text-muted hover:text-ink'}`}>
-            {s}×
-          </button>
-        ))}
+      {/* En un móvil apaisado, el resumen de un salto necesita el alto que la cinta le quita a la barra. */}
+      <div className={`relative min-w-16 grow sm:min-w-32 ${reported ? 'short:hidden' : ''}`}>
+        <DayRibbon minutes={minutes} environment={environment} />
+        <p role="status" className="tabular absolute top-full text-[14px] leading-5 whitespace-nowrap text-muted">{target !== null && <><span className="max-sm:sr-only">Avanzando </span>hasta el {dayNumber(target)}</>}</p>
       </div>
+      <Speeds className="max-sm:order-1 max-sm:grow" />
       <div className="flex gap-2 max-sm:order-1">
         <button type="button" className={skipButton} onClick={() => skipDays(1)}>+1 día</button>
         <button type="button" className={skipButton} onClick={() => skipDays(7)}>+7 días</button>
       </div>
       <button type="button" onClick={onOpenHistory} className="flex h-10 items-center gap-2 rounded-md px-3 font-medium hover:bg-line"><Icon name="chart" /> <span className="max-studio:sr-only">Historial</span></button>
-      <p role="status" className="sr-only">{queued > 0 ? 'Avanzando la simulación' : ''}</p>
+      <SkipReport onOpenHistory={onOpenHistory} />
     </section>
   )
 }

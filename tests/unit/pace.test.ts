@@ -2,6 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { Pacer, split, take } from '@/graphics/pace/chunks'
 import { OrbitForecast, placeOf, reachOf, turnTo } from '@/graphics/pace/orbit'
+import { finestRatio, renewal } from '@/graphics/pace/renewal'
 import { azimuthOf, isUsable, missing, nextInRing, type Place, RING_VIEWS } from '@/graphics/pace/ring'
 
 describe('trozos de una imagen', () => {
@@ -126,5 +127,31 @@ describe('lo que le falta a una vista', () => {
     expect(reachOf(camera, new Vector3())).toBeCloseTo(2)
     camera.aspect = 0.5
     expect(reachOf(camera, new Vector3())).toBeCloseTo(1)
+  })
+})
+
+describe('imagen que sigue al reloj', () => {
+  const lag = { racing: false, stopped: false, behind: 5, sinceDrawn: 0, cost: 400 }
+  it('no dibuja nada si la imagen es de esta misma hora', () => {
+    expect(renewal({ ...lag, behind: 0, stopped: true })).toBeNull()
+    expect(renewal({ ...lag, behind: 0, racing: true })).toBeNull()
+  })
+  it('con el tiempo volando, un borrador en cuanto se queda atrás', () => {
+    expect(renewal({ ...lag, racing: true })).toBeNull()
+    expect(renewal({ ...lag, racing: true, behind: 25 })).toBe('draft')
+  })
+  it('al detenerse, la imagen definida sin esperar', () => {
+    expect(renewal({ ...lag, stopped: true })).toBe('fine')
+  })
+  it('a ritmo normal, cuanto más cuesta menos se renueva, con un tope', () => {
+    expect(renewal({ ...lag, sinceDrawn: 2400 })).toBeNull()
+    expect(renewal({ ...lag, sinceDrawn: 2600 })).toBe('fine')
+    expect(renewal({ ...lag, sinceDrawn: 2600, cost: 1000 })).toBeNull()
+    expect(renewal({ ...lag, sinceDrawn: 10_100, cost: 9000 })).toBe('fine')
+  })
+  it('la imagen final dobla la resolución si cabe, y si no compensa no se hace', () => {
+    expect(finestRatio(1280, 720)).toBe(2)
+    expect(finestRatio(1920, 1080)).toBeGreaterThan(1.7)
+    expect(finestRatio(3840, 2160)).toBe(0)
   })
 })

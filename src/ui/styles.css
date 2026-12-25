@@ -76,6 +76,11 @@ button:disabled {
   cursor: default;
 }
 
+/* Observando sin tocar nada. La escena pone su propio cursor en línea. */
+[data-resting] canvas {
+  cursor: none !important;
+}
+
 dialog::backdrop {
   background: rgb(20 24 18 / 0.45);
 }

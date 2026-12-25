@@ -1,13 +1,13 @@
-# DIORAMA 1.4.0 — Informe final
+# DIORAMA 1.5.0 — Informe final
 
 2026-12-25. Lo que sigue está implementado y comprobado salvo donde se dice lo contrario.
 
 ## Funcionalidades terminadas
 
 - **Construcción:** cuatro recipientes, capas de sustrato, relieve modelable, catorce especies, tres rocas, tres maderas y charcas. Colocar, mover, girar, escalar, duplicar, eliminar, deshacer y rehacer.
-- **Tiempo:** pausa, 1×, 5×, 20×, 100× y saltos de uno o siete días.
-- **Cuidados:** riego general o en un punto, abono, temperatura, luz, horas de luz y apertura de la tapa.
-- **Información:** diagnósticos con causa e intervención, estado general, seis gráficas de hasta 30 días y registro de sucesos.
+- **Tiempo:** pausa, 1×, 5×, 20×, 100× y saltos de uno o siete días, que se pueden detener y terminan con un resumen.
+- **Cuidados:** riego general o en un punto con previsión, poda, abono, temperatura, luz, horas de luz y apertura de la tapa.
+- **Información:** necesidades de cada planta, diagnósticos con causa e intervención, estado general, seis gráficas de hasta 30 días y registro de sucesos.
 - **Modos:** creativo, ecosistema y experimentación, con proyecciones «¿Y si…?».
 - **Proyectos:** guardado automático en el navegador, varias copias, miniaturas, archivos para llevarlos a otro equipo y recuperación ante datos dañados.
 - **Biomas:** tropical, templado y árido, cada uno con su demostración.
@@ -22,7 +22,7 @@
 - Los veinte pasos de aceptación, automatizados con la interfaz real en Chromium, Firefox y WebKit.
 - Los quince requisitos de prueba de §16, cada uno con su prueba automática. La lista está en [TEST_REPORT.md](../TEST_REPORT.md).
 - 165 fotogramas por segundo a 1920×950 en una RTX 3060 con pantalla de 164 Hz, también a 100×, y memoria de GPU estable.
-- Sin tarjeta gráfica avisa de la causa y pasa a una calidad ligera: la página responde a 60 por segundo en reposo, girar da unas 40 imágenes nuevas por segundo y acercar, 30–35.
+- Sin tarjeta gráfica pasa a una calidad ligera y lo dice una sola vez, con los pasos para activarla en el diálogo de calidad: la página responde a 60 por segundo en reposo, girar da unas 40 imágenes nuevas por segundo y acercar, 30–35. Con el tiempo acelerado la imagen cambia cada 0,6 s.
 
 **Sin verificar:** móviles y tabletas reales, Safari en un Mac o un iPhone, lectores de pantalla, gráficos integrados y la exactitud del modelo frente a un terrario real. El sonido se ha medido, no escuchado.
 
@@ -38,8 +38,8 @@ Luz y sombra por zonas, temperatura, ciclo del agua cerrado (sustrato, drenaje, 
 
 | Prueba | Resultado |
 | --- | --- |
-| Unitarias | 320 de 320 |
-| Interacción en Chromium | 69 de 69 |
+| Unitarias | 402 de 402 |
+| Interacción en Chromium | 87 de 87 |
 | Aceptación en Firefox y en WebKit | 1 de 1 en cada uno |
 | Tipos, lint y compilación | sin errores |
 

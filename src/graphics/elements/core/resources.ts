@@ -40,6 +40,9 @@ const LITTER_LOOK: LeafLook = {
   transmit: [0.3, 0.22, 0.12], roughness: 0.82, normalScale: 0.9,
 }
 
+/** Restos de crasas y cactus: secos y descoloridos por el sol. */
+const STRAW_LOOK: LeafLook = { ...LITTER_LOOK, fresh: '#c4a97c', mature: '#9a7f58', vein: '#d2bb92', back: '#b89d72' }
+
 export interface FloraResources {
   noise: ReturnType<typeof createNoise3>
   mossTexture: Texture
@@ -94,7 +97,7 @@ export const floraResources = sharedResource<FloraResources>(
 
 export const createLeafMaterial = (r: FloraResources, id: LeafySpecies, ghost: GhostTint = null) =>
   KITS[id].material?.(r.maps(id), ghost) ?? leafMaterial(KITS[id].look, r.maps(id), `leaf-${id}`, ghost)
-export const createLitterMaterial = (r: FloraResources) => leafMaterial(LITTER_LOOK, r.maps('creeper'), 'leaf-litter')
+export const createLitterMaterial = (r: FloraResources, arid = false) => leafMaterial(arid ? STRAW_LOOK : LITTER_LOOK, r.maps('creeper'), 'leaf-litter')
 export const createStemMaterial = (r: FloraResources, ghost: GhostTint = null) => stemMaterial(r.noise, ghost)
 export const createMossMaterial = (r: FloraResources, ghost: GhostTint = null) => mossMaterial(r.noise, r.mossTexture, ghost)
 export const createMatMaterial = (r: FloraResources, ghost: GhostTint = null) => mossMatMaterial(r.noise, ghost)

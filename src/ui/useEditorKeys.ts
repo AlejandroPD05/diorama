@@ -35,7 +35,8 @@ export function useEditorKeys() {
         if (editor.draft || editor.tool.kind !== 'select') return run(editor.cancelDraft)
         return run(() => editor.select(null))
       }
-      if ((key === 'delete' || key === 'backspace') && editor.selectedId) return run(editor.remove)
+      // Sobre un control deslizante, borrar no se refiere a la planta.
+      if ((key === 'delete' || key === 'backspace') && editor.selectedId && !isTextOrRange(e.target)) return run(editor.remove)
       if (key === 'enter' && (editor.tool.kind === 'place' || editor.tool.kind === 'water')) {
         // Intro planta o riega, salvo que el foco esté en otro botón: ahí conserva su función.
         const focus = document.activeElement

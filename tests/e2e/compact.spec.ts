@@ -43,6 +43,28 @@ for (const [width, height] of [[360, 640], [390, 844], [768, 1024], [844, 390], 
   })
 }
 
+for (const [width, height] of [[360, 640], [640, 360], [768, 1024], [900, 600]] as const) {
+  test(`a ${width} × ${height} cabe el resumen de un avance detenido`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    const temperature = page.getByRole('slider', { name: /^Temperatura de la sala/ })
+    const ecosystem = page.getByRole('complementary', { name: 'Ecosistema' }).getByRole('button', { name: 'Ecosistema' }).first()
+    if (width < 900) await ecosystem.click()
+    await temperature.press('End')
+    if (width < 900) await ecosystem.click()
+    await page.getByRole('button', { name: '+7 días' }).click()
+    await expect(page.getByText(/^Me he parado el día \d+: hace calor\./)).toBeVisible()
+    for (const name of ['Seguir', 'Ver la planta', 'Ver sucesos', 'Cerrar el resumen', 'Reanudar', '+7 días']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+    if (width < 900) return expectTidy(page)
+    // En escritorio el resumen flota sobre la barra, entre los paneles y por debajo de los avisos.
+    const report = (await page.locator('[data-skip-report]').boundingBox())!
+    for (const other of await page.locator('aside > div, section[aria-label=Guía]').all()) {
+      const box = (await other.boundingBox())!
+      expect(box.x + box.width <= report.x || report.x + report.width <= box.x || box.y + box.height <= report.y).toBe(true)
+    }
+  })
+}
+
 test('cambiar el radio del pincel no cierra la hoja', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)

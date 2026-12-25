@@ -9,21 +9,24 @@ export interface Preferences {
   /** Sonido ambiental. */
   sound: boolean
   quality: QualityChoice
+  /** Ya se ha leído que la escena la dibuja el procesador. */
+  softwareNoticeSeen: boolean
 }
 
 const KEY = 'diorama.preferences.v1'
 
 export function loadPreferences(): Preferences {
   try {
-    const raw = (JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}) as { theme?: unknown; guidesSeen?: unknown; sound?: unknown; quality?: unknown }
+    const raw = (JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}) as { theme?: unknown; guidesSeen?: unknown; sound?: unknown; quality?: unknown; softwareNoticeSeen?: unknown }
     return {
       theme: raw.theme === 'dark' ? 'dark' : 'light',
       guidesSeen: Array.isArray(raw.guidesSeen) ? raw.guidesSeen.filter((g): g is Origin => g === 'new' || g === 'demo') : [],
       sound: raw.sound === true,
       quality: raw.quality === 'high' || raw.quality === 'light' ? raw.quality : 'auto',
+      softwareNoticeSeen: raw.softwareNoticeSeen === true,
     }
   } catch {
-    return { theme: 'light', guidesSeen: [], sound: false, quality: 'auto' }
+    return { theme: 'light', guidesSeen: [], sound: false, quality: 'auto', softwareNoticeSeen: false }
   }
 }
 

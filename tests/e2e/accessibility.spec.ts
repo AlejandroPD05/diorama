@@ -24,6 +24,14 @@ for (const theme of ['clara', 'oscura'] as const) {
     await page.getByRole('button', { name: 'Pausar' }).click()
     expect.soft(await audit(page), 'ecosistema').toEqual([])
 
+    await page.getByRole('button', { name: 'Observar' }).click()
+    expect.soft(await audit(page), 'observar').toEqual([])
+    await page.keyboard.press('Escape')
+
+    await page.locator('[data-catalog=cactus]').click()
+    expect.soft(await audit(page), 'ficha de una especie').toEqual([])
+    await page.keyboard.press('Escape')
+
     await page.getByRole('button', { name: 'Historial' }).click()
     expect.soft(await audit(page), 'historial').toEqual([])
     await page.keyboard.press('Escape')

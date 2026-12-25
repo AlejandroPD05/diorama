@@ -157,3 +157,17 @@ Los que quedaban anotados y no exigen aparatos ni personas.
 | E12-3 | Aviso de la aceleración desactivada | P0 | E12-1 | VALIDADA | Dice la causa y cómo arreglarla en cada navegador |
 | E12-4 | Zoom nítido en calidad ligera | P1 | E12-1 | VALIDADA | Al acercar no se ven bloques ni se vuelve a dibujar el terrario en cada paso |
 | E12-5 | Girar y acercar con fluidez sin tarjeta gráfica | P0 | E12-1 | VALIDADA | Girar pasa de 30 imágenes nuevas por segundo sin volver a dibujar el terrario |
+
+## Etapa 13 — Cuidar mejor
+
+| ID | Tarea | Prio. | Depende de | Estado | Criterio de aceptación |
+| --- | --- | --- | --- | --- | --- |
+| E13-1 | Detener un avance de días y contar lo que ha pasado | P1 | E4 | VALIDADA | Se detiene en el acto, y solo ante una muerte o un problema grave; el resumen coincide con el registro |
+| E13-2 | Podar | P1 | E4 | VALIDADA | La materia se conserva, se deshace y no rompe el equilibrio |
+| E13-3 | Prever el riego y enseñar lo que pide cada planta | P1 | E4 | VALIDADA | La humedad prevista es la que resulta |
+| E13-4 | Salida para un terrario sin plantas vivas | P1 | E6 | VALIDADA | Dice cuándo y por qué, y ofrece replantar o volver al día 1 |
+| E13-5 | Observar con el tiempo a mano | P2 | E7 | VALIDADA | Pausa y velocidad sin salir; los mandos se apartan y vuelven con ratón, toque o teclado |
+| E13-6 | Plantar sin avisos falsos y archivos a prueba de cifras imposibles | P1 | E5 | VALIDADA | Ningún error al plantar seguido; un archivo dañado no estropea la simulación |
+| E13-7 | Amanecer, desierto y verdín creíbles | P2 | E2 | VALIDADA | El alba no es más oscura que la medianoche; sin hojas de bosque sobre arena |
+| E13-8 | Sin tarjeta gráfica, imagen que sigue al reloj y se remata al parar | P1 | E12-5 | VALIDADA | A 100× cambia más de una vez por segundo y ninguna imagen salta más de seis horas simuladas |
+| E13-9 | Sin tarjeta gráfica, edición y proyectos sin tirones | P1 | E12-5 | VALIDADA | Lo colocado no desaparece y «Proyectos» se abre en menos de 0,4 s |

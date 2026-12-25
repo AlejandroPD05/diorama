@@ -24,6 +24,63 @@ test('pausar detiene la evolución y avanzar un día funciona en pausa', async (
   await expect(page.getByText('Día 2')).toBeVisible()
 })
 
+test('un avance largo se puede detener, y al terminar cuenta qué ha pasado', async ({ page }) => {
+  const problems = await open(page)
+  const minutes = () => page.evaluate(() => (window as unknown as { __diorama: { getEco(): { minutes: number } } }).__diorama.getEco().minutes)
+  const report = page.locator('[data-skip-report]')
+  const start = await minutes()
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: '+7 días' }).click()
+  await expect(page.getByText('Avanzando hasta el 43')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pausar' })).toBeHidden()
+  await page.getByRole('button', { name: 'Detener el avance' }).click()
+  await expect(page.getByRole('button', { name: 'Reanudar' })).toBeFocused()
+  const stopped = await minutes()
+  expect(stopped).toBeLessThan(start + 42 * 1440)
+  await page.waitForTimeout(1000)
+  expect(await minutes()).toBe(stopped)
+  await expect(report).toContainText(/día/)
+  await expect(report.getByRole('button', { name: 'Seguir' })).toBeHidden()
+
+  await page.getByRole('button', { name: '+1 día' }).click()
+  await expect.poll(minutes).toBe(stopped + 1440)
+  await expect(report.getByRole('status')).toHaveText(/^Del día \d+ al \d+: .+ El suelo /)
+  await report.getByRole('button', { name: 'Cerrar el resumen' }).click()
+  await expect(report.getByRole('button')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Reanudar' })).toBeFocused()
+  expect(problems).toEqual([])
+})
+
+test('el avance se para ante un problema grave, lleva a la planta y se puede seguir', async ({ page }) => {
+  const problems = await open(page)
+  await page.getByRole('slider', { name: /^Temperatura de la sala/ }).press('End')
+  await page.getByRole('button', { name: '+7 días' }).click()
+  const report = page.locator('[data-skip-report]')
+  await expect(report).toContainText(/^Me he parado el día \d+: hace calor\./)
+  await report.getByRole('button', { name: 'Ver la planta' }).click()
+  await expect(page.getByRole('heading', { name: 'Elemento seleccionado' })).toBeVisible()
+  await report.getByRole('button', { name: 'Ver sucesos' }).click()
+  await expect(page.getByRole('dialog', { name: 'Historial' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await report.getByRole('button', { name: 'Seguir' }).click()
+  // Con este calor puede volver a pararse, pero lo pedido se acaba cumpliendo.
+  await expect(async () => {
+    const more = report.getByRole('button', { name: 'Seguir' })
+    if (await more.isVisible()) await more.click()
+    await expect(page.getByText('Día 8', { exact: true })).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  expect(problems).toEqual([])
+})
+
+test('cumplir una marca de equilibrio se anuncia con calma y queda señalada', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => { (window as unknown as { __diorama: { getEco(): { balance: { hours: number; best: number } } } }).__diorama.getEco().balance = { hours: 167, best: 167 } })
+  await page.getByRole('button', { name: '100×' }).click()
+  const notice = page.getByText('7 días en equilibrio. Tu terrario se vale solo.')
+  await expect(notice).toBeVisible()
+  await expect(notice).not.toHaveClass(/text-clay/)
+  await expect(page.getByRole('list', { name: 'Marcas (días)' }).getByRole('listitem').first()).toHaveText('7, superada')
+})
+
 test('regar sube la humedad del sustrato y abrir la tapa seca el aire', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'Pausar' }).click()
@@ -61,6 +118,118 @@ test('el modo observación oculta la interfaz y Esc la devuelve', async ({ page 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Regar' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Observar' })).toBeFocused()
+})
+
+test('observar enseña la hora, deja cambiar el ritmo y se aparta si no se toca nada', async ({ page }) => {
+  const problems = await open(page)
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  await page.getByRole('button', { name: 'Observar' }).click()
+  const controls = page.locator('[data-observe]')
+  const clock = controls.getByRole('region', { name: 'Tiempo' })
+  await expect(clock).toContainText('Día 1, 09:00')
+  await clock.getByRole('button', { name: '20×' }).click()
+  await expect(clock).not.toContainText('09:00')
+
+  await expect(controls).toHaveCSS('opacity', '0')
+  await page.mouse.move(600, 300)
+  await expect(controls).toHaveCSS('opacity', '1')
+  await expect(controls).toHaveCSS('opacity', '0')
+  await page.keyboard.press('Tab')
+  await expect(controls).toHaveCSS('opacity', '1')
+  await expect(clock.getByRole('button', { name: '100×' })).toBeFocused()
+
+  // Con el foco en un botón, el espacio es suyo; en la escena, pausa.
+  await page.keyboard.press('Space')
+  await expect(clock.getByRole('button', { name: '100×' })).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.click(300, 700)
+  await page.keyboard.press('Space')
+  await expect(clock.getByRole('button', { name: 'Reanudar' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Observar' })).toBeFocused()
+  await page.getByRole('button', { name: 'Creativo' }).click()
+  await page.getByRole('button', { name: 'Observar' }).click()
+  await expect(controls.getByRole('button', { name: 'Fotografiar' })).toBeVisible()
+  await expect(clock).toHaveCount(0)
+  expect(problems).toEqual([])
+})
+
+test.describe('táctil', () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true })
+  test('al observar, el primer toque devuelve los mandos sin pulsar lo que no se veía', async ({ page }) => {
+    await open(page)
+    await page.getByRole('button', { name: 'Observar' }).tap()
+    const controls = page.locator('[data-observe]')
+    const pause = controls.getByRole('button', { name: 'Pausar' })
+    await expect(pause).toBeInViewport({ ratio: 1 })
+    await expect(controls.getByRole('button', { name: '100×' })).toBeInViewport({ ratio: 1 })
+    const box = (await pause.boundingBox())!
+    await expect(controls).toHaveCSS('opacity', '0')
+    await page.touchscreen.tap(box.x + 20, box.y + 20)
+    await expect(controls).toHaveCSS('opacity', '1')
+    await expect(pause).toBeVisible()
+    await page.touchscreen.tap(box.x + 20, box.y + 20)
+    await expect(controls.getByRole('button', { name: 'Reanudar' })).toBeVisible()
+  })
+})
+
+test('el riego se anuncia antes de darlo, propone una dosis y cuenta el resultado', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  await page.evaluate(() => (window as unknown as { __diorama: { useStudio: { getState(): { act(a: object): void } } } }).__diorama.useStudio.getState().act({ type: 'set', metric: 'soil', value: 0.3 }))
+  const panel = page.getByRole('complementary', { name: 'Ecosistema' })
+  const preview = panel.locator('#riego')
+  await expect(preview).toHaveText(/^Suelo al 30\s%\. Con 100\sml quedará al \d+\s%\.$/)
+  await expect(panel.getByText(/^Tus plantas piden \d+–\d+\s%\.$/)).toBeVisible()
+  const dose = page.getByRole('slider', { name: 'Riego' })
+  const before = await preview.textContent()
+  await dose.press('ArrowRight')
+  await expect(preview).not.toHaveText(before!)
+  await panel.getByRole('button', { name: /^Usar \d+\sml$/ }).click()
+  await expect(dose).toBeFocused()
+  await expect(panel.getByRole('button', { name: /^Usar / })).toHaveCount(0)
+  const after = /al (\d+)\s%\.$/.exec((await preview.textContent())!)![1]
+
+  const water = panel.getByRole('button', { name: 'Regar' })
+  const place = await water.boundingBox()
+  await water.click()
+  await expect(panel.getByText(new RegExp(`^Regado: del 30\\s% al ${after}\\s%\\.$`))).toBeVisible()
+  expect(await water.boundingBox()).toEqual(place)
+  await expect(preview).toBeVisible()
+  await expect(panel.getByText(/^Regado/)).toBeHidden()
+})
+
+test('en calidad ligera también se ven caer las gotas, en la capa que no sale en las fotografías', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('diorama.preferences.v1', JSON.stringify({ quality: 'light' })))
+  await open(page)
+  const falling = () => page.evaluate(() => {
+    interface Node { visible: boolean; isInstancedMesh?: boolean; count?: number; children: Node[] }
+    const scene = (window as unknown as { __three: { scene: { getObjectByName(n: string): Node } } }).__three.scene
+    return scene.getObjectByName('editor-overlay').children.filter((o) => o.isInstancedMesh && o.visible).reduce((n, o) => n + (o.count ?? 0), 0)
+  })
+  expect(await falling()).toBe(0)
+  await page.getByRole('button', { name: 'Regar' }).click()
+  await expect.poll(falling, { intervals: [50] }).toBeGreaterThan(0)
+  await expect.poll(falling).toBe(0)
+})
+
+test('la ficha de una especie compara lo que pide con lo que hay', async ({ page }) => {
+  await open(page)
+  await page.locator('[data-catalog=fern]').click()
+  const library = page.getByRole('complementary', { name: 'Biblioteca' })
+  const needs = library.getByRole('list', { name: 'Lo que necesita' })
+  await expect(needs.getByRole('listitem')).toHaveCount(4)
+  await expect(needs).toBeInViewport({ ratio: 1 })
+  await expect(needs).toContainText(/Aire: bien.*pide 60\s% o más/)
+  await page.locator('[data-catalog=cactus]').click()
+  await expect(needs).toContainText(/Suelo: algo húmedo.*pide 10–42\s%/)
+  await page.keyboard.press('Escape')
+  await expect(needs).toHaveCount(0)
+  await page.evaluate(() => {
+    const { useEditor, useStudio } = (window as unknown as { __diorama: { useEditor: { getState(): { select(id: string): void } }; useStudio: { getState(): { design: { elements: { id: string; variant: string }[] } } } } }).__diorama
+    useEditor.getState().select(useStudio.getState().design.elements.find((e) => e.variant === 'fern')!.id)
+  })
+  await expect(page.locator('#inspector').getByRole('list', { name: 'Lo que necesita' }).getByRole('listitem')).toHaveCount(4)
+  await expect(page.getByRole('heading', { name: 'Elemento seleccionado' })).toBeInViewport({ ratio: 1 })
 })
 
 test('la apariencia elegida se conserva al recargar', async ({ page }) => {

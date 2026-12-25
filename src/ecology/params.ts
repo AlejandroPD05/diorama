@@ -230,6 +230,8 @@ export const STRESS_LITTER = 3
 export const CORPSE_TAU_DAYS = 6
 /** Tamaño por debajo del cual una planta muerta cuenta como resto. */
 export const REMAINS_SIZE = 0.05
+/** Poda: lo que conserva de tamaño y de extensión lateral, y tamaño por debajo del cual no hay nada que cortar. */
+export const PRUNE = { size: 0.65, spread: 0.35, above: 0.4 } as const
 export const MIN_PLANT_SIZE = 0.02
 /** El aire casi saturado frena algo la transpiración útil; nunca más que esto. */
 export const HUMID_AIR_PENALTY = 0.15
@@ -287,6 +289,8 @@ export const FAUNA_HIDEOUT = 0.08
 export const EVENT_CAPACITY = 400
 /** Riegos separados menos de esto se funden en un solo suceso (min). */
 export const WATERING_MERGE_MINUTES = 60
+/** Dosis de riego que se ofrecen (L). */
+export const DOSE = { step: 0.02, max: 0.4 }
 export const FUNGI_EVENT_COOLDOWN = MINUTES_PER_DAY
 export const LEAF_EVENT_COOLDOWN = MINUTES_PER_DAY
 export const DETERIORATION_EVENT_COOLDOWN = 4 * MINUTES_PER_DAY

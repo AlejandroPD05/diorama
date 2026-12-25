@@ -1,6 +1,8 @@
 const PATHS = {
   play: 'M7 4.5v15l12-7.5z',
   pause: 'M8 5v14M16 5v14',
+  stop: 'M7 7h10v10H7z',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z',
   sun: 'M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3 19 19M5 19l1.7-1.7M17.3 6.7 19 5',
   moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
@@ -9,6 +11,7 @@ const PATHS = {
   branch: 'M4 12h5c4 0 4-6 8-6h3M9 12c4 0 4 6 8 6h3M17.5 3.5 20 6l-2.5 2.5M17.5 15.5 20 18l-2.5 2.5',
   drop: 'M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3z',
   trash: 'M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5',
+  scissors: 'M8.2 8.2 20 18M8.2 15.8 20 6M6 9a2.8 2.8 0 1 0 0-5.6A2.8 2.8 0 0 0 6 9zM6 20.6A2.8 2.8 0 1 0 6 15a2.8 2.8 0 0 0 0 5.6z',
   copy: 'M9 9h11v11H9zM5.5 15H4V4h11v1.5',
   undo: 'M8 5 4 9l4 4M4 9h9.5a5.5 5.5 0 0 1 0 11H9',
   redo: 'm16 5 4 4-4 4M20 9h-9.5a5.5 5.5 0 0 0 0 11H15',
@@ -30,7 +33,7 @@ const PATHS = {
 
 export function Icon({ name, className = '' }: { name: keyof typeof PATHS; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={`size-5 shrink-0 ${className}`} fill={name === 'play' ? 'currentColor' : 'none'}
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={`size-5 shrink-0 ${className}`} fill={name === 'play' || name === 'stop' ? 'currentColor' : 'none'}
       stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
       <path d={PATHS[name]} />
     </svg>

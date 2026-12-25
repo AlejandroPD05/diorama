@@ -105,15 +105,21 @@ test('los veinte pasos de aceptación', async ({ page, context }, info) => {
 
   await test.step('14–15. Con calor extremo se deterioran, mueren y se descomponen', async () => {
     await panel.getByRole('slider', { name: /^Temperatura de la sala/ }).press('End')
+    // El avance se para ante cada problema grave: se sigue hasta el día pedido.
+    const reach = (n: number) => expect(async () => {
+      const more = page.getByRole('button', { name: 'Seguir' })
+      if (await more.isVisible()) await more.click()
+      await expect(page.getByText(`Día ${n}`, { exact: true })).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 40_000 })
     for (const n of [15, 22]) {
       await page.getByRole('button', { name: '+7 días' }).click()
-      await day(n)
+      await reach(n)
     }
     // Mueren hacia los catorce días de calor, según cómo hayan quedado colocadas: si aún resisten, se sigue día a día.
     const dead = async () => Object.values((await eco(page)).plants).some((p) => !p.alive)
     for (let n = 23; n <= 29 && !(await dead()); n++) {
       await page.getByRole('button', { name: '+1 día' }).click()
-      await day(n)
+      await reach(n)
     }
     await expect.poll(dead).toBe(true)
     await expect(panel.locator('[data-diagnosis=decomposing]')).toBeVisible()

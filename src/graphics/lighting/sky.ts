@@ -22,8 +22,10 @@ interface SkyKey {
 const KEYS: readonly SkyKey[] = [
   { e: -1, window: [0.34, 0.5, 0.92], room: [0.066, 0.086, 0.128], floor: [0.03, 0.04, 0.06], ambient: [0.125, 0.165, 0.245], sun: [1, 0.5, 0.25], sunPower: 0, sky: 2.7 },
   { e: -0.3, window: [0.36, 0.52, 0.92], room: [0.07, 0.092, 0.135], floor: [0.032, 0.042, 0.062], ambient: [0.135, 0.175, 0.255], sun: [1, 0.48, 0.24], sunPower: 0, sky: 2.4 },
-  { e: -0.06, window: [0.95, 0.82, 0.95], room: [0.17, 0.15, 0.165], floor: [0.075, 0.062, 0.066], ambient: [0.23, 0.21, 0.24], sun: [1, 0.46, 0.22], sunPower: 0, sky: 1.5 },
-  { e: 0.12, window: [3.3, 2.15, 1.25], room: [0.53, 0.39, 0.27], floor: [0.17, 0.115, 0.075], ambient: [0.46, 0.35, 0.26], sun: [1, 0.62, 0.34], sunPower: 3.1, sky: 0.38 },
+  // Entre la luna y el sol hay dos claves para que el alba no pase nunca por un momento más oscuro que la medianoche.
+  { e: -0.13, window: [0.7, 0.68, 1], room: [0.125, 0.128, 0.165], floor: [0.055, 0.055, 0.068], ambient: [0.2, 0.205, 0.275], sun: [1, 0.44, 0.2], sunPower: 0.45, sky: 2.4 },
+  { e: -0.05, window: [1.75, 1.3, 1.15], room: [0.29, 0.235, 0.215], floor: [0.105, 0.08, 0.072], ambient: [0.31, 0.265, 0.265], sun: [1, 0.47, 0.23], sunPower: 1.6, sky: 2.8 },
+  { e: 0.12, window: [3.3, 2.15, 1.25], room: [0.53, 0.39, 0.27], floor: [0.17, 0.115, 0.075], ambient: [0.46, 0.35, 0.26], sun: [1, 0.62, 0.34], sunPower: 3.2, sky: 0.8 },
   { e: 0.4, window: [4.2, 3.75, 3.1], room: [0.75, 0.67, 0.55], floor: [0.25, 0.205, 0.155], ambient: [0.68, 0.62, 0.53], sun: [1, 0.86, 0.68], sunPower: 3.7, sky: 0.46 },
   { e: 1, window: [4.6, 4.5, 4.3], room: [0.87, 0.825, 0.75], floor: [0.31, 0.27, 0.215], ambient: [0.8, 0.78, 0.73], sun: [1, 0.95, 0.87], sunPower: 3.9, sky: 0.52 },
 ]
@@ -90,11 +92,11 @@ export function sampleSky(out: SkySample, elevation: number, phase: number, stre
   // Azimut medido desde +z hacia +x: entra por detrás a la izquierda y sale por delante a la derecha.
   const az = lerp(-2.0, 0.42, (phase + 1) / 2)
   const alt = 0.3 + 0.62 * clamp01(elevation)
-  const isSun = smoothstep(-0.09, -0.03, elevation)
+  const isSun = smoothstep(-0.12, -0.02, elevation)
   out.direction.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt))
   out.direction.lerp(MOON_DIR, 1 - isSun).normalize()
   const sunPower = lerp(a.sunPower, b.sunPower, t) * gain
-  const moonPower = MOON_POWER * smoothstep(-0.07, -0.35, elevation)
+  const moonPower = MOON_POWER * smoothstep(0, -0.18, elevation)
   out.intensity = sunPower + moonPower
   mix(out.color, MOON, MOON, 0)
   const s = isSun

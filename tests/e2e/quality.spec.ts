@@ -46,8 +46,8 @@ test('la calidad se cambia sin perder el terrario y se recuerda', async ({ page 
   await page.getByRole('button', { name: 'Calidad de la imagen' }).click()
   const dialog = page.getByRole('dialog', { name: 'Calidad de la imagen' })
   await expect(dialog.getByRole('radio', { name: /Automática \(ahora, alta\)/ })).toBeChecked()
-  // La gráfica funciona: no hay nada que arreglar.
-  await expect(dialog.getByText('Tu tarjeta gráfica no se está usando')).toHaveCount(0)
+  // La gráfica funciona: no hay nada que explicar.
+  await expect(dialog.getByText('Sin tarjeta gráfica')).toHaveCount(0)
   await dialog.getByRole('radio', { name: /Ligera/ }).check()
   await page.keyboard.press('Escape')
   await expect.poll(async () => (await canvas(page)).antialias).toBe(false)

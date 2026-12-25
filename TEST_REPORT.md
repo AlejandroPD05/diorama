@@ -1,15 +1,15 @@
 # DIORAMA — Informe de pruebas
 
-Última ejecución: 2026-12-25, versión 1.4.0. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
+Última ejecución: 2026-12-25, versión 1.5.0. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
 
 | Comprobación | Resultado |
 | --- | --- |
 | `npm run typecheck` y `npm run lint` | Sin errores |
-| `npm test` | 320 de 320 (36 archivos, 1 min en dos mitades simultáneas) |
-| `npm run test:e2e` | 69 de 69 |
+| `npm test` | 402 de 402 (43 archivos, 1 min en dos mitades simultáneas) |
+| `npm run test:e2e` | 87 de 87 |
 | `npm run test:e2e:firefox` | 1 de 1: el recorrido de aceptación completo |
 | `npm run test:e2e:webkit` | 1 de 1: el mismo recorrido, sin errores de consola |
-| `npm run build` | Correcto: interfaz 181 kB gzip, escena 347 kB gzip y tres workers |
+| `npm run build` | Correcto: interfaz 189 kB gzip, escena 348 kB gzip y tres workers |
 | `node scripts/offline.mjs` | Funciona con el servidor devolviendo 503 y con el servidor apagado; el manifiesto es instalable |
 
 ## Aceptación (§23)
@@ -54,6 +54,29 @@
 | Calibración | `calibration-fit.test.ts` recupera los factores de un terrario simulado con ruido; `calibration.test.ts`, `readings.test.ts`, `calibration.spec.ts` |
 | Fotografía, CSV y enlaces | `extras.spec.ts`, `history-csv.test.ts`, `share.test.ts` |
 | Sonido | `ambience.test.ts`, `extras.spec.ts`; el nivel se midió en una grabación interna, nadie lo ha escuchado |
+
+## Ampliaciones de la 1.5.0
+
+| Ampliación | Prueba |
+| --- | --- |
+| Avances de días y resumen | `skip.test.ts`, `clock.test.ts`, `studio.spec.ts` |
+| Poda | `prune.test.ts` (la materia se conserva), `undo-ecology.test.ts` |
+| Previsión del riego y necesidades | `watering-preview.test.ts` (lo previsto es lo que resulta), `vegetation.test.ts` |
+| Terrario sin vida | `aftermath.test.ts` |
+| Archivos con cifras imposibles | `persistence.test.ts` |
+| Alba, desierto y verdín | `scene.test.ts` y capturas |
+| Sin tarjeta gráfica: imagen que sigue al reloj, remate, colocar y «Proyectos» | `pace.test.ts`, `software.spec.ts` |
+
+Medido sin tarjeta gráfica en un Ryzen 9 3900X, 1600×850: a 20× y 100×, una imagen cada 0,6 s con la página a unos 50 fotogramas por segundo; tras un avance de días, la definida al cabo de un segundo; lo colocado, en 0,5 s; al modelar, cuatro imágenes por segundo; «Proyectos», lista en 31 ms y miniatura en 0,4 s. Si se gira deprisa justo después de editar, durante unos segundos tres de cada diez imágenes salen de una vista a más de 25° y se deforman algo.
+
+## Revisión independiente de la 1.5.0
+
+Tres revisores (tiempo y proyectos, ecología y paneles, dibujo), que comprobaron sus hallazgos con sondeos propios, y una comprobación del autor. 11 defectos, todos corregidos.
+
+- Con prueba automática: un proyecto con podas abierto por la versión anterior perdía su simulación (el formato pasa a la versión 5), luz y sombras de otra hora al frenar sin tarjeta gráfica, racha perdida al sustituir una planta muerta, poda deshecha a medias si la planta ya había muerto, consejo de retirar un agua que no sobra, causa «principal» de muerte en caso de empate, y resumen que decía que empeoraba una planta ya muerta.
+- Revisado en capturas: miniatura con la cámara muy cerca y aviso de por qué se detiene el tiempo en Observar.
+- Corregido leyendo el código, sin prueba propia: foco tras podar desde un diagnóstico y guía verde que tardaba en irse en equipos lentos.
+- Encontrado por el autor: con el tiempo en marcha, un avance de días podía pasarse unos minutos. Tiene prueba.
 
 ## Pantallas y accesibilidad
 

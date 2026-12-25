@@ -1,4 +1,5 @@
 import type { Assessment } from '@/ecology'
+import { isPrunable } from '@/ecology'
 import { BALANCE_HEALTH } from '@/ecology/params'
 import type { Diagnosis, DiagnosisKind, FaunaCause, PlantState, Severity } from '@/ecology/types'
 import { FAUNA_CAUSE, faunaName } from './fauna'
@@ -27,11 +28,12 @@ export function describeDiagnosis(d: Diagnosis, plants: readonly PlantState[]): 
     'light-low': () => {
       const measured = `La más afectada recibe ${decimal(n('value'))} de luz media y su especie pide al menos ${decimal(n('need'))}.`
       if (d.data.cause === 'plants') {
-        const shader = speciesName(plants.find((p) => p.id === d.data.shader)?.species)?.toLowerCase()
+        const tallest = plants.find((p) => p.id === d.data.shader)
+        const shader = speciesName(tallest?.species)?.toLowerCase()
         return {
           title: 'La vegetación superior quita luz a la inferior',
           explanation: `Afecta a ${affected}. ${measured} La sombra viene de otras plantas${shader ? `, sobre todo de un ejemplar de ${shader}` : ''}.`,
-          intervention: 'Reduce o aparta la planta que da sombra, o lleva la afectada a un claro.',
+          intervention: `${tallest && isPrunable(tallest) ? 'Poda' : 'Reduce'} o aparta la planta que da sombra, o lleva la afectada a un claro.`,
         }
       }
       if (d.data.cause === 'objects') {
@@ -90,7 +92,7 @@ export function describeDiagnosis(d: Diagnosis, plants: readonly PlantState[]): 
     crowding: () => ({
       title: 'Las plantas se estorban',
       explanation: `Afecta a ${affected}: han crecido hasta solaparse con sus vecinas y compiten por el mismo sitio.`,
-      intervention: 'Sepáralas, reduce su tamaño o retira alguna.',
+      intervention: `${plants.some((p) => d.plants.includes(p.id) && isPrunable(p)) ? 'Pódalas, sepáralas' : 'Sepáralas, reduce su tamaño'} o retira alguna.${d.severity === 'notice' ? ' Mientras estén sanas no rompe el equilibrio.' : ''}`,
     }),
     'soil-drying': () => ({
       title: 'El sustrato se está secando',
@@ -123,7 +125,7 @@ export function describeDiagnosis(d: Diagnosis, plants: readonly PlantState[]): 
     decomposing: () => ({
       title: 'Hay plantas en descomposición',
       explanation: `${affected}, sin vida: sus restos pasan a ser materia orgánica del suelo.`,
-      intervention: 'Puedes dejarlas para que abonen el suelo o eliminarlas.',
+      intervention: 'Puedes dejarlas para que abonen el suelo, sustituirlas o eliminarlas.',
     }),
   }
   return text[d.kind]()

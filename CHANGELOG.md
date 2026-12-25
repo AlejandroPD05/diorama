@@ -1,5 +1,40 @@
 # DIORAMA — Registro de cambios
 
+## 1.5.0 — Cuidar mejor (2026-12-25)
+
+### Añadido
+- **Avanzar días:** se puede detener, y la barra dice hasta qué día llega. Al terminar, un resumen cuenta hojas nuevas, setas, muertes y cómo queda el suelo. Se para solo si muere una planta o aparece un problema grave, y ofrece seguir, ver la planta o ver los sucesos.
+- **Podar:** la planta pierde un tercio de su tamaño y lo cortado abona el suelo. Se puede deshacer, queda en el historial y se ofrece cuando las plantas se estorban.
+- **Riego:** antes de regar se ve cómo quedará el suelo, qué piden las plantas y, si conviene, una dosis mejor. Después, cuánto ha subido la humedad.
+- **Necesidades:** al elegir o seleccionar una planta, una ficha compara la luz, el suelo, el aire y la temperatura que pide con los que hay.
+- **Terrario sin vida:** el panel explica cuándo y por qué murieron las plantas, avisa de lo que hay que corregir y permite replantar las mismas, elegir otras o volver al día 1. El tiempo se detiene al morir la última.
+- **Equilibrio:** aviso al cumplir 7, 30, 90, 180 y 365 días, y las cinco marcas a la vista.
+- **Observar:** muestra día y hora, permite pausar y cambiar la velocidad, y los mandos se desvanecen a los tres segundos.
+
+### Sin tarjeta gráfica
+- La imagen sigue al reloj: a 20× y 100× cambia cada 0,6 s aproximadamente, y se ve pasar el día. Antes, una cada cuatro o seis segundos.
+- Al detener el tiempo, la imagen quieta se remata con más resolución que la pantalla: desaparecen las motas en las hojas finas. Tarda unos seis segundos.
+- Lo que se acaba de colocar o mover ya no desaparece medio segundo.
+- Al modelar el terreno se ven unas cuatro imágenes por segundo.
+- «Proyectos» se abre al momento; la miniatura llega después. Antes detenía la página.
+- La bienvenida lo dice en una línea que se puede cerrar para siempre. Cómo activar la aceleración queda en el diálogo de calidad.
+- Las gotas del riego también se ven caer.
+
+### Cambiado
+- Que las plantas se rocen ya no rompe el equilibrio mientras estén sanas.
+- Las plantas muertas se pueden sustituir en cualquier modo, no solo en el creativo.
+- El desierto ya no tiene hojas de bosque: hay más piedras y unos pocos palitos descoloridos.
+- El verdín de piedras y troncos se seca cuando falta agua y reverdece al regar.
+
+### Corregido
+- El amanecer y el anochecer pasaban por un momento casi negro.
+- Tras plantar salía un error en rojo por el siguiente ejemplar.
+- Supr y Retroceso sobre un control deslizante borraban la planta seleccionada.
+- Un archivo con cifras imposibles estropeaba la simulación. Ahora se conserva el terrario y el ecosistema empieza de nuevo.
+- Con el tiempo en marcha, avanzar días podía pasarse unos minutos.
+- Sustituir una planta muerta ponía a cero la racha de equilibrio.
+- Sin plantas vivas, el estado general decía que la estabilidad era alta.
+
 ## 1.4.0 — Fluido sin tarjeta gráfica (2026-12-25)
 
 ### Cambiado

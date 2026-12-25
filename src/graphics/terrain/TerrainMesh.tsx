@@ -7,7 +7,7 @@ import type { DioramaDesign, WaterElement } from '@/domain/types'
 import { GRID_SIZE, type EcoState } from '@/ecology/types'
 import type { SceneProps } from '../contracts'
 import { pondCapacity, pondFill, pondLevel, pondShape, type PondShape } from '../water/pond'
-import { buildDebris, disposeDebris, type DebrisMaterials, type PondZone } from './debris'
+import { buildDebris, disposeDebris, isBarren, type DebrisMaterials, type PondZone } from './debris'
 import { ContactField } from './contactField'
 import { EcoField } from './ecoField'
 import { applyGround, createGroundMaterial, createGroundUniforms, MAX_PONDS, type GroundUniforms } from './groundMaterial'
@@ -136,7 +136,8 @@ export function TerrainMesh({ design, getEco, ...pointer }: TerrainMeshProps) {
   )
   // Solo se recolocan las menudencias si cambia de verdad alguna charca, no al mover una planta.
   const zoneKey = JSON.stringify(ponds.map(({ shape }) => ({ x: shape.x, z: shape.z, radius: shape.radius })))
-  const debris = useMemo(() => buildDebris(ground, seed, JSON.parse(zoneKey) as PondZone[], kit.debris), [ground, seed, zoneKey, kit])
+  const barren = isBarren(design)
+  const debris = useMemo(() => buildDebris(ground, seed, JSON.parse(zoneKey) as PondZone[], kit.debris, barren), [ground, seed, zoneKey, kit, barren])
   useEffect(() => () => disposeDebris(debris), [debris])
 
   const area = footprintArea(container)

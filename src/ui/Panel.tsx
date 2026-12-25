@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 export function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
     <section id={id} className="border-t border-line px-5 py-4 first:border-t-0">
-      <h3 className="mb-3 font-serif text-[19px] font-medium">{title}</h3>
+      <h3 className="mb-3 scroll-mt-4 font-serif text-[19px] font-medium">{title}</h3>
       {children}
     </section>
   )

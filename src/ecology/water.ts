@@ -1,8 +1,10 @@
 import { clamp } from '@/core/math'
+import type { DioramaDesign } from '@/domain/types'
+import { meanSaturation } from './events'
 import type { EcoAction, EcoState } from './types'
-import { cellAt, discCoverage, type Grid, maxWater, saturation } from './grid'
+import { cellAt, discCoverage, type Grid, gridFor, maxWater, saturation } from './grid'
 import {
-  BACKFLOW_RATE, CAPILLARY_RATE, CAPILLARY_TARGET, DOWNHILL_BIAS, DRIP_RATE, DT_DAY, EDGE_RETURN_SHARE, FILM_HOLD,
+  BACKFLOW_RATE, CAPILLARY_RATE, CAPILLARY_TARGET, DOSE, DOWNHILL_BIAS, DRIP_RATE, DT_DAY, EDGE_RETURN_SHARE, FILM_HOLD,
   LATERAL_MAX_FRACTION, LATERAL_RATE, PERCOLATION_RATE, POND_EQUILIBRIUM, POND_REFILL_RATE, POND_SEEP_RATE, RUNOFF_RATE,
 } from './params'
 
@@ -65,6 +67,30 @@ export function moistureAround(state: EcoState, grid: Grid, x: number, z: number
     capacity += grid.capacity[c] * w
   }
   return saturation(water, capacity)
+}
+
+export interface WateringSpot { x: number; z: number; radius: number }
+
+/** Humedad que tendría el suelo justo después de un riego: la media o, si se riega en un punto, la de esa zona. No toca el estado. */
+export function soilAfterWatering(state: EcoState, design: DioramaDesign, liters: number, spot?: WateringSpot): number {
+  const grid = gridFor(design)
+  const copy: EcoState = { ...state, cells: { ...state.cells, soilWater: [...state.cells.soilWater] }, ponds: { ...state.ponds }, ledger: { ...state.ledger } }
+  irrigate(copy, grid, { type: 'water', liters, ...spot })
+  return spot ? moistureAround(copy, grid, spot.x, spot.z, spot.radius) : meanSaturation(copy, grid)
+}
+
+/** Dosis que deja el suelo más cerca de `target`; 0 si ya está ahí o por encima. */
+export function litersFor(state: EcoState, design: DioramaDesign, target: number, spot?: WateringSpot): number {
+  const after = (steps: number) => soilAfterWatering(state, design, steps * DOSE.step, spot)
+  let low = 0
+  let high = Math.round(DOSE.max / DOSE.step)
+  if (after(low) >= target) return 0
+  while (high - low > 1) {
+    const middle = (low + high) >> 1
+    if (after(middle) < target) low = middle
+    else high = middle
+  }
+  return (target - after(low) < after(high) - target ? low : high) * DOSE.step
 }
 
 /** El agua del cristal vuelve al suelo: casi toda por la pared, el resto goteando. */

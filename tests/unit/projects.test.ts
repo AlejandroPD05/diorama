@@ -9,7 +9,7 @@ vi.stubGlobal('localStorage', storage)
 vi.stubGlobal('location', { href: 'https://ejemplo.test/' })
 Object.assign(window, { history: { replaceState: () => undefined } })
 
-const { useProjects, showcase, startAutosave, projectStore } = await import('@/state/projects')
+const { useProjects, showcase, startAutosave, projectStore, provideThumbnail } = await import('@/state/projects')
 const { useStudio, getEco } = await import('@/state/studio')
 const { useEditor } = await import('@/state/editor')
 const { useGuide, guideStep } = await import('@/state/guide')
@@ -35,6 +35,25 @@ describe('proyectos', () => {
   it('no guarda nada hasta que se elige algo', () => {
     expect(storage.length).toBe(0)
     expect(projects()).toMatchObject({ screen: 'welcome', resumable: null, hasProjects: false })
+  })
+
+  it('la lista no espera a la miniatura, que se guarda en cuanto la hay', () => {
+    projects().openDemo()
+    const { id } = projects().current!
+    const shot: { image?: string } = {}
+    provideThumbnail(() => shot.image)
+    projects().refreshEntries()
+    expect(projects().entries.map((e) => e.id)).toEqual([id])
+    // Aún no hay imagen del terrario tal como está: no se toca la anterior.
+    expect(projects().refreshThumbnail()).toBe(false)
+    expect(stored().thumbnail).toBeUndefined()
+    shot.image = 'data:image/webp;base64,AA'
+    expect(projects().refreshThumbnail()).toBe(true)
+    expect(stored().thumbnail).toBe(shot.image)
+    expect(projects().entries[0]!.project!.thumbnail).toBe(shot.image)
+    provideThumbnail(null)
+    projects().goHome(true)
+    expect(projects().refreshThumbnail()).toBe(true)
   })
 
   it('crear da un recipiente vacío y en pausa, con nombre libre', () => {

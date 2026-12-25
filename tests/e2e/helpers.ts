@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import type { DioramaDesign } from '../../src/domain/types'
 
 export interface Dev {
-  __diorama: { useStudio: { getState(): { design: DioramaDesign; setDesign(d: DioramaDesign): void; setPaused(p: boolean): void } }; getEco(): { plants: Record<string, { size: number }> } }
+  __diorama: { useStudio: { getState(): { design: DioramaDesign; setDesign(d: DioramaDesign): void; setPaused(p: boolean): void; refresh(): void } }; getEco(): { plants: Record<string, { size: number }> } }
   __three: { get(): { camera: { matrixWorldInverse: unknown }; size: { width: number; height: number } } }
 }
 

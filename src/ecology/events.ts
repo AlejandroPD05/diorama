@@ -22,6 +22,7 @@ import { type AdjustableMetric, type EcoEvent, type EcoEventKind, type EcoState,
  *  condensation   glassTemperature, dewPoint, grams
  *  adjustment     metric (AdjustableMetric), value: magnitud fijada a mano
  *  balance        stage ('reached' | 'lost'), days, cause (solo al perderlo; ver balance.ts)
+ *  pruning        before, after: tamaño antes y después
  *  fauna          fauna (FaunaId), stage ('introduced' | 'settled' | 'extinct'), count, cause (FaunaCause, solo al extinguirse)
  */
 export type EnvironmentMetric = keyof typeof ENVIRONMENT_LEVELS
@@ -91,6 +92,10 @@ export function recordDeterioration(state: EcoState, p: PlantState, before: numb
 
 export function recordDeath(state: EcoState, p: PlantState): void {
   pushEvent(state, 'death', { species: p.species, ageDays: p.ageDays, size: p.size, factor: p.limiting ?? 'none' }, p.id)
+}
+
+export function recordPruning(state: EcoState, p: PlantState, before: number): void {
+  pushEvent(state, 'pruning', { species: p.species, before, after: p.size }, p.id)
 }
 
 const HALF_DECAYED_DAYS = 7

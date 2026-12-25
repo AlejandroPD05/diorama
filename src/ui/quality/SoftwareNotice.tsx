@@ -1,16 +1,29 @@
-import { useState } from 'react'
-import { useQuality } from '@/state/quality'
+import { useRef, useState } from 'react'
+import { loadPreferences, savePreferences } from '@/state/preferences'
+import { qualityOf, useQuality } from '@/state/quality'
 import { QualityDialog } from './QualityDialog'
 
-/** Aviso de la bienvenida cuando el navegador no usa la tarjeta gráfica: la causa tiene arreglo y la aplicación no puede hacerlo sola. */
+const action = 'mr-4 h-7 font-medium underline underline-offset-4 hover:text-ink'
+
+/** Una línea de la bienvenida que dice cómo se dibuja la escena sin tarjeta gráfica. Se lee una vez y no vuelve. */
 export function SoftwareNotice() {
+  const line = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  const [seen, setSeen] = useState(() => loadPreferences().softwareNoticeSeen)
   const software = useQuality((s) => s.software)
-  if (!software) return null
+  const quality = useQuality(qualityOf)
+  if (!software || seen) return null
+  const dismiss = () => {
+    savePreferences({ softwareNoticeSeen: true })
+    // El botón desaparece: el foco sigue en la primera opción de la bienvenida.
+    line.current?.nextElementSibling?.querySelector('button')?.focus()
+    setSeen(true)
+  }
   return (
-    <div className="mt-6 max-w-[24rem] rounded-lg border border-clay bg-panel px-4 py-3">
-      <p>Tu navegador no está usando la tarjeta gráfica. El terrario se verá con menos detalle y se moverá peor.</p>
-      <button type="button" onClick={() => setOpen(true)} className="mt-1 h-9 font-bold underline underline-offset-4">Cómo arreglarlo</button>
+    <div ref={line} className="mt-4 max-w-[26rem] text-[15px] leading-6 text-muted">
+      <p>Dibujando con el procesador, en calidad {quality === 'light' ? 'ligera' : 'alta'}.</p>
+      <button type="button" onClick={() => setOpen(true)} className={action}>Más información</button>
+      <button type="button" onClick={dismiss} className={action}>Entendido</button>
       {open && <QualityDialog onClose={() => setOpen(false)} />}
     </div>
   )

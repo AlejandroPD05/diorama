@@ -45,6 +45,35 @@ test('colocar varias plantas donde se hace clic, y deshacer y rehacer', async ({
   expect(problems).toEqual([])
 })
 
+test('plantar no enseña un error, tampoco al apartar un poco el ratón', async ({ page }) => {
+  await open(page)
+  await stage(page)
+  await library(page).getByRole('button', { name: 'Helecho' }).click()
+  await clickAt(page, 0, 0.3)
+  await expect(page.getByText('Helecho plantado. Pulsa en otro sitio para poner más.')).toBeVisible()
+  const p = await at(page, 0, 0.3)
+  await page.mouse.move(p.x + 3, p.y)
+  await page.waitForTimeout(200)
+  await expect(page.getByText('Ese sitio lo ocupa')).toBeHidden()
+  await page.mouse.click(p.x + 3, p.y)
+  await expect(page.getByText('Ese sitio lo ocupa otro elemento: helecho.')).toBeVisible()
+  expect(await elements(page)).toHaveLength(1)
+})
+
+test('Supr sobre un control deslizante no borra la planta; fuera de él, sí', async ({ page }) => {
+  await open(page)
+  await stage(page, [boulder])
+  await clickAt(page, 0, 0, 0.15)
+  await page.getByRole('slider', { name: 'Giro' }).focus()
+  await page.keyboard.press('Backspace')
+  await page.getByRole('slider', { name: /^Temperatura de la sala/ }).focus()
+  await page.keyboard.press('Delete')
+  expect(await elements(page)).toHaveLength(1)
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await page.keyboard.press('Delete')
+  expect(await elements(page)).toHaveLength(0)
+})
+
 test('explica por qué algo no cabe y no lo coloca', async ({ page }) => {
   await open(page)
   await stage(page, [boulder])
@@ -294,4 +323,36 @@ test('lo arrastrado sigue al cursor aunque el movimiento llegue de golpe', async
   await page.waitForTimeout(100)
   await page.mouse.up()
   await expect.poll(async () => (await elements(page))[0]!.x).toBeGreaterThan(0.5)
+})
+
+test('podar un helecho lo encoge, y deshacer le devuelve su tamaño', async ({ page }) => {
+  const problems = await open(page)
+  await stage(page, [{ id: 'h', category: 'plant', variant: 'fern', x: 0, z: 0 }, { id: 'c', category: 'plant', variant: 'cactus', x: 0.8, z: 0.3 }])
+  const size = () => page.evaluate(() => (window as unknown as Dev).__diorama.getEco().plants.h!.size)
+  const panel = page.getByRole('complementary', { name: 'Ecosistema' })
+  const prune = panel.getByRole('button', { name: 'Podar', exact: true })
+  await clickAt(page, 0, 0, 0.1)
+  // Recién plantado no hay nada que cortar, y lo dice.
+  await expect(prune).toHaveAttribute('aria-disabled', 'true')
+  await expect(prune).toHaveAccessibleDescription(/^Se puede podar cuando pase del 40\s% de su tamaño\.$/)
+  await page.evaluate(() => {
+    const { useStudio, getEco } = (window as unknown as Dev).__diorama
+    getEco().plants.h!.size = 0.8
+    useStudio.getState().refresh()
+  })
+  await prune.click()
+  await expect(page.getByText('Planta podada. Lo cortado abona el suelo.')).toBeVisible()
+  expect(await size()).toBeCloseTo(0.52, 6)
+  await expect(prune).toBeFocused()
+  await page.getByRole('button', { name: 'Deshacer' }).click()
+  expect(await size()).toBe(0.8)
+  // Un cactus no se recorta, y en el modo creativo el porte se elige.
+  await panel.getByRole('button', { name: 'Creativo' }).click()
+  await expect(prune).toHaveCount(0)
+  await panel.getByRole('group', { name: 'Modo de uso' }).getByRole('button', { name: 'Ecosistema' }).click()
+  await expect(prune).toBeVisible()
+  await clickAt(page, 0.8, 0.3, 0.05)
+  await expect(panel.locator('#inspector').getByText('Mammillaria sp.')).toBeVisible()
+  await expect(prune).toHaveCount(0)
+  expect(problems).toEqual([])
 })

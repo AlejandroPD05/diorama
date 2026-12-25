@@ -40,6 +40,11 @@ export class SimulationClock {
     this.queued += Math.max(0, Math.round(minutes / STEP_MINUTES)) * STEP_MINUTES
   }
 
+  /** Renuncia a lo pedido. */
+  cancelSkip() {
+    this.queued = 0
+  }
+
   reset() {
     this.carry = 0
     this.queued = 0
@@ -49,7 +54,8 @@ export class SimulationClock {
   tick(dtSeconds: number, step: () => void): number {
     // Tras una pestaña suspendida no se intenta recuperar el tiempo perdido.
     const dt = Math.min(Math.max(dtSeconds, 0), 0.25)
-    if (!this.paused) this.carry += dt * SIM_MINUTES_PER_SECOND * this.speed
+    // Durante un salto el reloj no acumula nada por su cuenta: se avanza lo pedido, ni un paso más.
+    if (!this.paused && !this.queued) this.carry += dt * SIM_MINUTES_PER_SECOND * this.speed
     const start = this.now()
     let steps = 0
     // Margen contra el error de coma flotante al sumar muchos dt pequeños.

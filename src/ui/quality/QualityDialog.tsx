@@ -23,9 +23,11 @@ function Acceleration() {
     }
   }
   return (
-    <section className="border-b border-line px-5 py-4">
-      <h3 className="font-bold text-clay">Tu tarjeta gráfica no se está usando</h3>
-      <p className="mt-1">{help.name === 'tu navegador' ? 'Tu navegador' : help.name} tiene desactivada la aceleración, así que la escena la dibuja el procesador, mucho más despacio. Para arreglarlo:</p>
+    <details className="group border-t border-line px-5 py-2">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-2 font-bold [&::-webkit-details-marker]:hidden">
+        Sin tarjeta gráfica <Icon name="chevron" className="size-4 transition-transform group-open:rotate-90" />
+      </summary>
+      <p className="mt-1">{help.name === 'tu navegador' ? 'Tu navegador' : help.name} tiene desactivada la aceleración y la escena la dibuja el procesador. En calidad ligera se mueve con fluidez. Si algún día quieres más detalle, puedes activarla:</p>
       <ol className="mt-3 grid list-decimal gap-2 pl-5">
         {help.address && (
           <li>
@@ -41,8 +43,8 @@ function Acceleration() {
         <li>{help.address ? 'Activa' : 'Busca en los ajustes y activa'} {help.option}.</li>
         <li>Reinicia el navegador y vuelve a abrir DIORAMA.</li>
       </ol>
-      <p className="mt-3 text-[15px] text-muted">Si ya estaba activada, actualiza el controlador de la tarjeta gráfica.</p>
-    </section>
+      <p className="mt-3 mb-2 text-[15px] text-muted">Si ya estaba activada, actualiza el controlador de la tarjeta gráfica.</p>
+    </details>
   )
 }
 
@@ -52,7 +54,6 @@ export function QualityDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Calidad de la imagen" className="max-h-[calc(100dvh-2rem)] w-[540px]" onClose={onClose}>
       <div className="min-h-0 overflow-y-auto">
-        {software && <Acceleration />}
         <fieldset className="grid gap-1 px-3 py-4">
           <legend className="sr-only">Calidad</legend>
           {CHOICES.map(({ id, name, text }) => (
@@ -65,6 +66,7 @@ export function QualityDialog({ onClose }: { onClose: () => void }) {
             </label>
           ))}
         </fieldset>
+        {software && <Acceleration />}
       </div>
     </Dialog>
   )

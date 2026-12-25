@@ -56,6 +56,8 @@ interface ProjectsState {
   save(): boolean
   saveAsCopy(): void
   refreshEntries(): void
+  /** Actualiza la miniatura del proyecto abierto. Devuelve false si aún no hay nada que enseñar. */
+  refreshThumbnail(): boolean
   duplicate(id: string): void
   /** Contenido de un proyecto para guardarlo como archivo; null si no se puede leer. */
   exportFile(id: string): { name: string; content: string } | null
@@ -218,13 +220,20 @@ export const useProjects = create<ProjectsState>()((set, get) => {
     },
 
     refreshEntries: () => {
-      const { current } = get()
-      if (current) {
-        const thumbnail = takeThumbnail?.()
-        if (thumbnail) set({ current: { ...current, thumbnail } })
-        if (get().failure !== 'conflict') get().save()
-      }
+      if (get().current && get().failure !== 'conflict') get().save()
       set({ entries: projectStore.list(), problem: null })
+    },
+
+    refreshThumbnail: () => {
+      const { current } = get()
+      if (!current) return true
+      const thumbnail = takeThumbnail?.()
+      if (!thumbnail) return false
+      if (thumbnail === current.thumbnail) return true
+      set({ current: { ...current, thumbnail } })
+      if (get().failure !== 'conflict') get().save()
+      set({ entries: projectStore.list() })
+      return true
     },
 
     duplicate: (id) => {

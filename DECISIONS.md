@@ -94,3 +94,29 @@
 | D90 | El cristal va en vivo y la mesa, en una textura vista desde arriba | Los reflejos cambian a cada paso y el relieve no sirve para lo transparente. La mesa es lo más caro de la escena y casi nunca cambia. Al moverse pierde el brillo rasante en oscuro |
 | D91 | Los reflejos se hornean por separado para suelo, sala y ventana, y se suman | Difuminar conserva las sumas: el resultado es el mismo (diferencia máxima, 0,004 sobre 5,4) y cambiar la luz cuesta 28 ms en vez de 750 |
 | D92 | La fluidez se mide en imágenes nuevas del lienzo, no en fotogramas de la página | La página puede ir a 60 mientras el terrario cambia diez veces por segundo |
+| D93 | Un avance de días se detiene ante la primera muerte o un problema grave nuevo, y deja el reloj en pausa | A 100× el tiempo seguiría corriendo mientras se lee el aviso. Al seguir, las muertes siguientes ya no lo detienen, salvo la última: habría una parada por planta |
+| D94 | Lo ocurrido en un avance se apunta mientras corre | El registro guarda 400 sucesos y en un avance largo pierde los primeros |
+| D95 | El resumen dice cuántas plantas tienen hojas nuevas y si han salido setas, no cuántas hojas ni setas | El motor anota como mucho una al día: el número sería falso |
+| D96 | Durante un avance el reloj no acumula tiempo propio | Se avanza lo pedido y ni un paso más, también en un equipo rápido |
+| D97 | Lo recién colocado se recuerda por su id y el puntero calla mientras sigue encima | Con solo ocultar el primer error, bastaba mover el ratón un píxel para que volviera |
+| D98 | Un archivo con el ecosistema fuera de escala conserva el terrario y reinicia la simulación | Cada fallo cuesta lo mínimo |
+| D99 | La falta de espacio se califica por la salud que cuesta, no por su tensión | Un terrario denso y sano perdía el equilibrio para siempre. No cambia cómo crecen las plantas |
+| D100 | Podar es un cuidado, como regar: no rompe la racha de equilibrio, y toda la biomasa cortada pasa al suelo | Existe en un terrario real y conserva la materia. Cactus y suculentas no se podan: recortarlas las estropea |
+| D101 | Replantar donde ha muerto algo es un cuidado y no rompe la racha | Añadir una planta desde la biblioteca tampoco la rompe, y deshacer no la devolvía |
+| D102 | El formato de proyecto pasa a la versión 5 aunque no cambie de forma | La poda es un suceso nuevo: una versión anterior lo tomaría por un ecosistema dañado y lo reiniciaría. Así pide actualizar la página |
+| D103 | Con la última muerte el reloj se detiene una vez | Ya no queda nada que esperar. No ocurre al abrir un terrario ya muerto ni después de reanudar |
+| D104 | La causa de las muertes se lee del registro; si falta alguna, no se da el primer día, y si faltan todas, no se da causa | No inventar datos |
+| D105 | La previsión del riego ejecuta el reparto real sobre una copia de los depósitos | Así no puede discrepar de lo que pasa después, tampoco con charcas o suelo saturado |
+| D106 | Si las especies no comparten franja de humedad, el riego no propone dosis | La media de un helecho y un cactus no le sirve a ninguno |
+| D107 | «Algo» y «muy» se separan a medio camino entre lo que pide la especie y lo que la mata | Un solo criterio en toda la aplicación, también antes de replantar |
+| D108 | Los mandos de Observar se desvanecen aunque tengan el foco; cualquier tecla o toque los devuelve | Si el foco los retuviera, quien usa teclado nunca vería el terrario solo. El primer toque solo los devuelve: nadie debe pulsar algo que no ve |
+| D109 | Matiza D84: que dibuja el procesador se dice una sola vez, en una línea neutra que se cierra para siempre | La calidad ligera ya se mueve con fluidez, y un aviso permanente en color de alerta hacía pensar que algo estaba roto |
+| D110 | La luna y el sol se solapan en el alba y el ocaso | La luna se iba antes de que el sol diera luz, y el amanecer era más oscuro que la medianoche |
+| D111 | Las menudencias del suelo dependen de la capa superior y del bioma | Un desierto cubierto de hojas anchas no era creíble. Es solo aspecto |
+| D112 | Con el tiempo acelerado, en ligera se dibujan borradores que siguen al reloj y se deja de preparar la corona de vistas | Cada vista de alrededor sería de otra hora un segundo después. Al frenar llega la imagen definida |
+| D113 | Una imagen quieta se funde con la siguiente en pasos de 66 ms | Un salto cada pocos segundos distraía, y fundir en cada fotograma quitaba sitio a la imagen que viene detrás |
+| D114 | La última imagen quieta se dibuja a más resolución que la pantalla y se reduce al enseñarla | Las hojas finas se rompían en motas. Solo con el tiempo detenido o a 1×, y con un tope de siete millones de píxeles |
+| D115 | Lo soltado sigue dibujado como guía hasta que sale en una imagen | Las guías van en vivo; el terrario tarda medio segundo. Sin esto, desaparecía y volvía |
+| D116 | La miniatura de un proyecto se compone, en ligera, con las imágenes ya dibujadas | Dibujar el terrario otra vez detenía la página al abrir «Proyectos» |
+| D117 | Al frenar, la imagen en curso se descarta y se cede un fotograma | Mientras se dibuja, la luz se detiene: sin ese fotograma, la imagen definida salía con la luz y las sombras de otra hora |
+| D118 | Los bordes no se suavizan con la cámara en marcha | Se probó: girar bajaba de 38 a 27 imágenes por segundo |
