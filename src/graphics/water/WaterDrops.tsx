@@ -6,6 +6,7 @@ import { CONTAINERS, isInside } from '@/domain/containers'
 import { surfaceHeight } from '@/domain/terrain'
 import type { ContainerKind, DioramaDesign } from '@/domain/types'
 import { useEditor } from '@/state/editor'
+import { detail } from '../shared/detail'
 
 const COUNT = 90
 const FALL = 1.1
@@ -36,7 +37,7 @@ export function WaterDrops({ design }: { design: DioramaDesign }) {
   }, [geometry, material])
 
   useEffect(() => useEditor.subscribe(({ pour }, before) => {
-    if (!pour || pour === before.pour || REDUCED_MOTION.matches) return
+    if (!pour || pour === before.pour || REDUCED_MOTION.matches || detail.light) return
     const { next: random } = createRng(pour.id)
     const { x, z, radius } = pour
     drops.current = Array.from({ length: COUNT }, () => {

@@ -1,17 +1,17 @@
 # DIORAMA — Estado de ejecución
 
-- **Etapa actual:** 11 — problemas conocidos (tabla en MASTER_TASKS). Terminada: versión 1.2.0.
-- **Último bloque completado:** E11 — charcas sin hueco, retirada del agua sobrante, fondo de la bienvenida y WebKit.
+- **Etapa actual:** 12 — fluidez. Terminada: versión 1.3.0.
+- **Último bloque completado:** E12 — calidad ligera sin tarjeta gráfica, ajuste automático y aviso de aceleración desactivada.
 - **Tarea en curso:** ninguna.
 - **Próxima tarea:** ninguna pendiente. Lo que queda sin verificar exige aparatos o personas: ver TEST_REPORT.
 
 ## Archivos
 
-Entradas: `src/app/App.tsx`, `src/graphics/DioramaScene.tsx`, `src/ecology/index.ts`, `src/state/studio.ts`, `src/state/editor.ts`, `src/state/layout.ts`, `src/state/projects.ts`, `src/persistence/project.ts`.
+Entradas: `src/app/App.tsx`, `src/graphics/DioramaScene.tsx`, `src/graphics/pace/`, `src/state/quality.ts`, `src/ecology/index.ts`, `src/state/studio.ts`, `src/state/editor.ts`, `src/state/layout.ts`, `src/state/projects.ts`, `src/persistence/project.ts`.
 
 ## Pruebas ejecutadas
 
-298 unitarias, 65 de interacción en Chromium y el recorrido de aceptación en Firefox y en WebKit, superadas; tipos, lint, compilación y uso sin conexión sin errores. Detalle en TEST_REPORT.md.
+305 unitarias, 67 de interacción en Chromium y el recorrido de aceptación en Firefox y en WebKit, superadas; tipos, lint, compilación y uso sin conexión sin errores. Detalle en TEST_REPORT.md.
 
 ## Errores conocidos
 

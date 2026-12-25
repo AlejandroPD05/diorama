@@ -4,6 +4,7 @@ import { BackSide, FrontSide, type BufferGeometry, type Group, type IUniform, ty
 import type { ContainerKind } from '@/domain/types'
 import { clamp01 } from '@/core/math'
 import { RENDER_ORDER, type GetEco } from '../contracts'
+import { detail } from '../shared/detail'
 import { stage } from '../shared/studio'
 import { createCorkMaterial, createMistMaterial, createShellMaterial, createSolidMaterial, createWoodMaterial } from './materials'
 import { buildVessel, DOME_RIM, FLOOR_Y, lidPose, vesselFootprint, type VesselPart } from './profiles'
@@ -51,8 +52,8 @@ type Materials = Record<'shellBack' | 'shellFront' | 'solid' | 'mistBack' | 'mis
 function Part({ part, materials }: { part: VesselPart; materials: Materials }) {
   return (
     <>
-      {part.shell && <mesh geometry={part.shell} material={materials.shellBack} renderOrder={RENDER_ORDER.glassBack} raycast={noRaycast} />}
-      {part.mist && <mesh geometry={part.mist} material={materials.mistBack} renderOrder={RENDER_ORDER.glassBack + 1} raycast={noRaycast} />}
+      {part.shell && !detail.light && <mesh geometry={part.shell} material={materials.shellBack} renderOrder={RENDER_ORDER.glassBack} raycast={noRaycast} />}
+      {part.mist && !detail.light && <mesh geometry={part.mist} material={materials.mistBack} renderOrder={RENDER_ORDER.glassBack + 1} raycast={noRaycast} />}
       {part.mist && <mesh geometry={part.mist} material={materials.mistFront} renderOrder={RENDER_ORDER.condensation} raycast={noRaycast} />}
       {part.shell && <mesh geometry={part.shell} material={materials.shellFront} renderOrder={RENDER_ORDER.glassFront} raycast={noRaycast} />}
       {part.solid && <mesh geometry={part.solid} material={materials.solid} renderOrder={RENDER_ORDER.glassFront + 1} raycast={noRaycast} />}

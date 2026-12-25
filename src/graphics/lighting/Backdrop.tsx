@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BackSide, CircleGeometry, Color, type Mesh, MeshStandardMaterial, ShaderChunk, ShaderMaterial, SphereGeometry } from 'three'
 import type { GetEco } from '../contracts'
+import { detail } from '../shared/detail'
 import { NOISE_GLSL } from '../shared/noise'
 import { stage, STUDIO_GLSL, studio } from '../shared/studio'
 
@@ -57,6 +58,9 @@ function createSkyMaterial(): ShaderMaterial {
   })
 }
 
+/** Lecturas de la penumbra de la mesa y capas de la veta. */
+const tableQuality = () => (detail.light ? '#define TABLE_TAPS 6\n#define grain dnNoise2\n' : '#define TABLE_TAPS 18\n#define grain dnFbm2\n')
+
 const TABLE_SHADOW_GLSL = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF )
 float tableShadow(sampler2DShadow map, vec2 size, float strength, float bias, float radius, vec4 coord) {
@@ -64,9 +68,9 @@ float tableShadow(sampler2DShadow map, vec2 size, float strength, float bias, fl
   c.z += bias;
   float phi = interleavedGradientNoise(gl_FragCoord.xy) * 6.2831853;
   float lit = 0.0;
-  for (int i = 0; i < 18; i++) lit += textureLod(map, vec3(c.xy + vogelDiskSample(i, 18, phi) * 0.021, c.z), 0.0);
+  for (int i = 0; i < TABLE_TAPS; i++) lit += textureLod(map, vec3(c.xy + vogelDiskSample(i, TABLE_TAPS, phi) * 0.021, c.z), 0.0);
   bool inside = all(greaterThanEqual(c.xy, vec2(0.0))) && all(lessThanEqual(c.xyz, vec3(1.0)));
-  return inside ? mix(1.0, lit / 18.0, strength) : 1.0;
+  return inside ? mix(1.0, lit / float(TABLE_TAPS), strength) : 1.0;
 }
 #else
 #define tableShadow getShadow
@@ -85,7 +89,7 @@ function createTableMaterial(): MeshStandardMaterial {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTablePos;\nvarying vec4 vTableClip;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvTablePos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTableClip = gl_Position;')
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = tableQuality() + shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vTablePos;
         varying vec4 vTableClip;
@@ -107,9 +111,9 @@ function createTableMaterial(): MeshStandardMaterial {
         float distFade = 1.0 - smoothstep(2.0, 5.5, length(vTablePos.xz));
         float seam = mix(1.0, smoothstep(0.0, 0.005 + 1.2 * fwidth(plank), abs(fract(plank + 0.5) - 0.5)), distFade);
         vec2 gp = vec2(vTablePos.x * 0.32 + plankId * 7.3, vTablePos.z * 2.6 + plankId * 3.1);
-        float warp = dnFbm2(gp * vec2(1.0, 0.55));
+        float warp = grain(gp * vec2(1.0, 0.55));
         float rings = 0.5 + 0.5 * sin((gp.y * 1.1 + warp * 5.5) * 6.2831);
-        float fine = dnFbm2(vec2(vTablePos.x * 2.2 + plankId * 5.0, vTablePos.z * 58.0));
+        float fine = grain(vec2(vTablePos.x * 2.2 + plankId * 5.0, vTablePos.z * 58.0));
         float pores = smoothstep(0.66, 0.8, dnNoise2(vec2(vTablePos.x * 5.0, vTablePos.z * 95.0) + plankId * 11.0));
         float veins = (rings * 0.34 + fine * 0.42 - 0.38) * mix(0.15, 1.0, distFade);
         vec3 woodLight = mix(vec3(0.52, 0.445, 0.355), vec3(0.72, 0.645, 0.545), 0.55 + veins);

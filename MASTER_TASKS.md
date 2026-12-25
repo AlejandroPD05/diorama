@@ -147,3 +147,11 @@ Los que quedaban anotados y no exigen aparatos ni personas.
 | E11-2 | Retirar el agua sobrante del drenaje | P2 | E4 | VALIDADA | Solo sale lo que sobra, el balance cuadra y queda en el historial |
 | E11-3 | Fondo de la bienvenida sin rayas | P3 | E2 | VALIDADA | No se aprecian aristas ni escalones |
 | E11-4 | Recorrido de aceptación en WebKit | P2 | E9-1 | VALIDADA | Los veinte pasos, sin errores de consola |
+
+## Etapa 12 — Fluidez
+
+| ID | Tarea | Prio. | Depende de | Estado | Criterio de aceptación |
+| --- | --- | --- | --- | --- | --- |
+| E12-1 | Escena ligera para equipos sin tarjeta gráfica | P0 | E2 | VALIDADA | En reposo la página responde a más de 20 fotogramas por segundo dibujando con el procesador |
+| E12-2 | Calidad que se ajusta al equipo | P1 | E12-1 | VALIDADA | Baja por pasos si va lento, no oscila y se puede fijar a mano |
+| E12-3 | Aviso de la aceleración desactivada | P0 | E12-1 | VALIDADA | Dice la causa y cómo arreglarla en cada navegador |

@@ -83,3 +83,7 @@
 | D79 | Cada charca guarda lo que se excavó para ella, celda a celda (`dug`, opcional) | Una sola cifra no bastaba: el fondo recorta, las charcas se pisan y el pincel rellena, y al quitarla quedaba un montículo. Así el terreno vuelve a ser exactamente el que era. En proyectos anteriores se supone un vaso hasta la orilla |
 | D80 | El agua que no cabe en el drenaje se retira a mano | Es lo que se hace en un terrario real, con una jeringa. Solo se saca lo que sobra, cuenta como pérdida en el balance y queda en el historial. Nada la retira solo |
 | D81 | WebKit se prueba con el recorrido de aceptación, como Firefox | Es el motor de Safari, aunque no sustituye a un iPhone ni a un Mac: cambian la tarjeta y los gestos |
+| D82 | La calidad ligera monta otra escena en vez de adaptar la que hay | El suavizado de bordes se fija al crear el lienzo, y así ninguna malla tiene que saber cambiar de detalle. Cuesta un par de segundos, una vez |
+| D83 | En ligera la escena se dibuja a demanda: borrador al moverse, imagen definida al parar | Sin tarjeta gráfica una imagen completa cuesta un segundo y detiene toda la página. En reposo no hay nada nuevo que dibujar |
+| D84 | Se avisa de la aceleración desactivada en vez de ocultarla con la calidad ligera | Es la causa y tiene arreglo en un minuto, pero una web no puede cambiar ese ajuste |
+| D85 | El rendimiento se mide a la frecuencia de la pantalla y también sin tarjeta gráfica | Medir solo con la gráfica y a 60 Hz escondió el problema durante varias versiones |

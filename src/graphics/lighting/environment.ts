@@ -2,9 +2,15 @@ import {
   BackSide, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry,
   type RenderTarget, type Scene as SceneType, type WebGLRenderer,
 } from 'three'
+import { pace } from '../pace/signal'
+import { detail } from '../shared/detail'
 import { STUDIO_GLSL, studio } from '../shared/studio'
 
 const luma = (c: { r: number; g: number; b: number }) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+
+/** Segundos entre horneados. Sin tarjeta gráfica cada uno detiene la página un buen rato. */
+const INTERVAL = 0.25
+const LIGHT_INTERVAL = 5
 
 /**
  * Mapa de entorno del estudio. Hornearlo cuesta poco pero no es gratis, así que se rehace solo cuando
@@ -39,7 +45,8 @@ export class StudioEnvironment {
     const drift = this.baked.length
       ? key.reduce((m, v, i) => Math.max(m, Math.abs(v - this.baked[i]!) / (Math.abs(this.baked[i]!) + 0.05)), 0)
       : Infinity
-    if (drift > 0.02 && now - this.lastBake > 0.25) {
+    const wait = detail.light && this.target ? (pace.moving ? Infinity : LIGHT_INTERVAL) : INTERVAL
+    if (drift > 0.02 && now - this.lastBake > wait) {
       const next = this.pmrem.fromScene(this.scene, 0, 0.1, 100, { size: 128 })
       this.target?.dispose()
       this.target = next

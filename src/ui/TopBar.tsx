@@ -2,6 +2,7 @@ import type { RefObject } from 'react'
 import { useProjects } from '@/state/projects'
 import { useStudio } from '@/state/studio'
 import { Icon } from './Icon'
+import { QualityButton } from './quality/QualityButton'
 import { ProjectName } from './projects/ProjectName'
 import { SoundButton } from './SoundButton'
 import { SaveIndicator } from './projects/SaveIndicator'
@@ -44,6 +45,7 @@ export function TopBar({ onResetCamera, onPhotograph, onOpenProjects, observeBut
           <Icon name="camera" />
         </button>
         <SoundButton className={`${iconButton} max-sm:hidden`} />
+        <QualityButton className={`${iconButton} max-sm:hidden`} />
         <button type="button" className={iconButton} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
           aria-label={theme === 'light' ? 'Usar apariencia oscura' : 'Usar apariencia clara'} title={theme === 'light' ? 'Apariencia oscura' : 'Apariencia clara'}>
           <Icon name={theme === 'light' ? 'moon' : 'sun'} />

@@ -1,12 +1,12 @@
 # DIORAMA — Informe de pruebas
 
-Última ejecución: 2026-12-25, versión 1.2.0. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
+Última ejecución: 2026-12-25, versión 1.3.0. Windows 11, RTX 3060, Chromium, Firefox y WebKit de Playwright con GPU.
 
 | Comprobación | Resultado |
 | --- | --- |
 | `npm run typecheck` y `npm run lint` | Sin errores |
-| `npm test` | 298 de 298 (34 archivos, 1 min en dos mitades simultáneas) |
-| `npm run test:e2e` | 65 de 65 |
+| `npm test` | 305 de 305 (35 archivos, 1 min en dos mitades simultáneas) |
+| `npm run test:e2e` | 67 de 67 |
 | `npm run test:e2e:firefox` | 1 de 1: el recorrido de aceptación completo |
 | `npm run test:e2e:webkit` | 1 de 1: el mismo recorrido, sin errores de consola |
 | `npm run build` | Correcto: interfaz 179 kB gzip, escena 337 kB gzip y tres workers |
@@ -138,6 +138,20 @@ Tres revisores (datos, edición, interfaz) y un verificador señalaron 18 candid
 
 - Con prueba automática: deshacer y depósitos, elemento fuera del recipiente, cámara bloqueada, tirador de tamaño, excavación de charcas, terreno sin sustrato, arrastre sin movimiento, elementos tapados, lista del inicio, renombrar un archivo dañado, flechas dentro del diálogo, Ctrl+S mientras se escribe, foco inicial, cierre accidental del diálogo foco tras cancelar y filtro que ocultaba los musgos.
 - Las pruebas de la cámara, el tirador y los elementos tapados se ejecutaron también sin la corrección, y fallan.
+
+## Fluidez en la 1.3.0
+
+Hasta la 1.2.0 solo se medía con la tarjeta gráfica y a 60 Hz. Con la aceleración por hardware desactivada el navegador dibuja con el procesador. Medido en Brave a 1920×950, Ryzen 9 3900X y RTX 3060:
+
+| | 1.2.0 | 1.3.0 |
+| --- | --- | --- |
+| Con tarjeta gráfica, pantalla de 164 Hz | 165 por segundo | 165 por segundo, también al girar y a 100× (peor fotograma, 14 ms) |
+| Sin ella, en reposo (respuesta de la página) | 1 por segundo | 54–60 por segundo |
+| Sin ella, al girar la cámara | 1 por segundo | 7–8 por segundo, a menor resolución |
+
+- Página frenada a propósito a 15 por segundo: baja cinco escalones y pasa a ligera a los 16 s.
+- En ligera se ha comprobado colocar, el anillo del pincel, el cambio de apariencia, la tapa y la fotografía.
+- Sin comprobar: gráficos integrados reales. El ajuste automático está pensado para ellos, pero aquí solo hay una RTX 3060.
 
 ## Problemas conocidos resueltos en la 1.2.0
 

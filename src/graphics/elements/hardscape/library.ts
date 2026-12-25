@@ -3,6 +3,7 @@ import { clamp, clamp01, lerp, smoothstep } from '@/core/math'
 import { createRng, hash32 } from '@/core/rng'
 import { footprintHalfExtent } from '@/domain/containers'
 import type { DioramaDesign, DioramaElement, RockElement, RockVariant, WoodElement, WoodVariant } from '@/domain/types'
+import { mossThinning } from '@/graphics/shared/detail'
 import { KeyedCache } from '../core/cache'
 import { emitFree } from '../core/emit'
 import { groundSampler, ReliefMap, terrainStamp } from '../core/ground'
@@ -137,6 +138,7 @@ export function emitSurfaceMoss(e: HardElement, t: GroundTransform, sink: Instan
   const s1 = e.seed % 65521
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3(), p = new Vector3(), up = new Vector3(), local = new Vector3()
   const ab = new Vector3(), ac = new Vector3()
+  const thin = mossThinning()
   let budget = 0
   for (let i = 0; i < index.count; i += 3) {
     const i0 = index.getX(i), i1 = index.getX(i + 1), i2 = index.getX(i + 2)
@@ -146,7 +148,7 @@ export function emitSurfaceMoss(e: HardElement, t: GroundTransform, sink: Instan
     const area = ac.subVectors(c, a).cross(ab.subVectors(b, a)).length() * 0.5 * e.scale * e.scale
     n.fromBufferAttribute(nor, i0).applyQuaternion(t.quaternion)
     if (n.y < cfg.minUp) continue
-    budget += area * cfg.density
+    budget += (area * cfg.density) / thin.every
     while (budget >= 1) {
       budget -= 1
       const u = rng.next(), v = rng.next() * (1 - u)
@@ -163,7 +165,7 @@ export function emitSurfaceMoss(e: HardElement, t: GroundTransform, sink: Instan
       n.z += (k - 0.5) * 0.9
       const spin = w * Math.PI * 2
       up.set(Math.cos(spin), 0.1, Math.sin(spin))
-      const size = lerp(0.016, 0.037, border) * lerp(0.75, 1.1, k)
+      const size = thin.size * lerp(0.016, 0.037, border) * lerp(0.75, 1.1, k)
       emitFree(sink, p, n.normalize(), up, size, size, size, [0.35 + j * 0.6, 0, 0, w], [0, 0, clamp01((1 - border) * 0.3 + field * 0.35), lerp(0.55, 1, border)], p.y, 0)
       n.fromBufferAttribute(nor, i0).applyQuaternion(t.quaternion)
     }

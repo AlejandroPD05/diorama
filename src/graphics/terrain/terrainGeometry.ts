@@ -3,13 +3,12 @@ import { clamp, fbm2, valueNoise2 } from '@/core/math'
 import { CONTAINERS, interiorRadiusAt } from '@/domain/containers'
 import { substrateThickness, surfaceHeight } from '@/domain/terrain'
 import type { ContainerKind, DioramaDesign } from '@/domain/types'
+import { detail } from '../shared/detail'
 
 export type GroundDesign = Pick<DioramaDesign, 'container' | 'substrate' | 'terrain'>
 
 /** Holgura entre el sustrato y la cara interior del cristal. */
 export const WALL_GAP = 0.012
-const RINGS = 84
-const SECTORS = 224
 const WALL_ROWS = 18
 const DETAIL_SEED = 4177
 
@@ -46,45 +45,48 @@ interface RimPoint { x: number; z: number; y: number; nx: number; nz: number; u:
 interface TopLayout {
   count: number
   index: Uint32Array
-  detail: Float32Array
+  /** Terrones finos sobre el relieve. */
+  crumbs: Float32Array
 }
 
-const layouts = new Map<ContainerKind, TopLayout>()
+const layouts = new Map<string, TopLayout>()
 
-const BOX_X = 150
-const BOX_Z = 88
+/** Divisiones de la cara superior: de revolución o rectangular. */
+const grid = () => (detail.light ? { RINGS: 42, SECTORS: 112, BOX_X: 76, BOX_Z: 44 } : { RINGS: 84, SECTORS: 224, BOX_X: 150, BOX_Z: 88 })
 
 function topLayout(kind: ContainerKind): TopLayout {
-  const cached = layouts.get(kind)
+  const key = `${kind}${detail.light ? ' ligero' : ''}`
+  const cached = layouts.get(key)
   if (cached) return cached
   const f = CONTAINERS[kind].footprint
   const index: number[] = []
-  let detail: Float32Array
+  const { RINGS, SECTORS, BOX_X, BOX_Z } = grid()
+  let crumbs: Float32Array
   if (f.shape === 'rect') {
-    detail = new Float32Array((BOX_X + 1) * (BOX_Z + 1))
+    crumbs = new Float32Array((BOX_X + 1) * (BOX_Z + 1))
     for (let j = 0; j <= BOX_Z; j++) {
       for (let i = 0; i <= BOX_X; i++) {
         const k = j * (BOX_X + 1) + i
-        detail[k] = crumbDetail((i / BOX_X - 0.5) * 2 * f.halfX, (j / BOX_Z - 0.5) * 2 * f.halfZ)
+        crumbs[k] = crumbDetail((i / BOX_X - 0.5) * 2 * f.halfX, (j / BOX_Z - 0.5) * 2 * f.halfZ)
         if (i < BOX_X && j < BOX_Z) index.push(k, k + BOX_X + 1, k + 1, k + 1, k + BOX_X + 1, k + BOX_X + 2)
       }
     }
   } else {
-    detail = new Float32Array(1 + RINGS * SECTORS)
+    crumbs = new Float32Array(1 + RINGS * SECTORS)
     for (let r = 1; r <= RINGS; r++) {
       for (let s = 0; s < SECTORS; s++) {
         const a = (s / SECTORS) * Math.PI * 2
         const radius = (r / RINGS) * f.radius
         const k = 1 + (r - 1) * SECTORS + s
         const k1 = 1 + (r - 1) * SECTORS + ((s + 1) % SECTORS)
-        detail[k] = crumbDetail(Math.sin(a) * radius, Math.cos(a) * radius)
+        crumbs[k] = crumbDetail(Math.sin(a) * radius, Math.cos(a) * radius)
         if (r === 1) index.push(0, k, k1)
         else index.push(k, k1, k - SECTORS, k1, k1 - SECTORS, k - SECTORS)
       }
     }
   }
-  const layout = { count: detail.length, index: Uint32Array.from(index), detail }
-  layouts.set(kind, layout)
+  const layout = { count: crumbs.length, index: Uint32Array.from(index), crumbs }
+  layouts.set(key, layout)
   return layout
 }
 
@@ -135,6 +137,7 @@ export function buildTerrainGeometry(source: GroundDesign): TerrainGeometry {
   const kind = design.container
   const f = CONTAINERS[kind].footprint
   const layout = topLayout(kind)
+  const { RINGS, SECTORS, BOX_X, BOX_Z } = grid()
   const position = new Float32Array(layout.count * 3)
   const occlusion = new Float32Array(layout.count)
   const rim: RimPoint[] = []
@@ -142,7 +145,7 @@ export function buildTerrainGeometry(source: GroundDesign): TerrainGeometry {
   const put = (k: number, x: number, z: number) => {
     const y = smoothSurface(design, x, z)
     position[k * 3] = x
-    position[k * 3 + 1] = Math.max(0.02, y + layout.detail[k]!)
+    position[k * 3 + 1] = Math.max(0.02, y + layout.crumbs[k]!)
     position[k * 3 + 2] = z
     const w = 0.17
     const around = (surfaceHeight(design, x + w, z) + surfaceHeight(design, x - w, z) + surfaceHeight(design, x, z + w) + surfaceHeight(design, x, z - w)) / 4

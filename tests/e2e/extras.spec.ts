@@ -112,7 +112,7 @@ test('el sonido está apagado hasta que se pide, y se recuerda', async ({ page }
 
 test('la guía no pisa la barra de herramientas en ningún ancho de escritorio', async ({ page }) => {
   await open(page)
-  for (const width of [1024, 1200, 1366, 1440, 1500, 1920]) {
+  for (const width of [1024, 1200, 1366, 1440, 1500, 1599, 1600, 1920]) {
     await page.setViewportSize({ width, height: 900 })
     const guide = (await page.getByRole('region', { name: 'Guía' }).boundingBox())!
     const bar = (await page.getByRole('button', { name: 'Proyectos' }).locator('..').boundingBox())!

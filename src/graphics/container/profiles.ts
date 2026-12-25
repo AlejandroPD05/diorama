@@ -4,10 +4,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { smoothstep } from '@/core/math'
 import { CONTAINERS, interiorRadiusAt } from '@/domain/containers'
 import type { ContainerKind } from '@/domain/types'
+import { detail } from '../shared/detail'
 
 /** Grosor del vidrio (dm): 5 mm. */
 export const GLASS = 0.05
-const SEGMENTS = 112
+const segmentsAround = () => (detail.light ? 56 : 112)
 
 /** Cota de la mesa bajo cada recipiente (y = 0 es la base interior). */
 export const FLOOR_Y: Record<ContainerKind, number> = { dome: -0.36, sphere: -0.1, cylinder: -0.12, box: -0.08 }
@@ -42,7 +43,7 @@ function rounded(points: readonly P[], steps = 4): Vector2[] {
 }
 
 /** Revolución cuyas normales apuntan a la derecha del sentido de avance: perfil ascendente = hacia fuera. */
-function lathe(points: Vector2[], layer = 0, segments = SEGMENTS): BufferGeometry {
+function lathe(points: Vector2[], layer = 0, segments = segmentsAround()): BufferGeometry {
   const g = new LatheGeometry(points.map((p) => new Vector2(Math.max(0, p.x), p.y)), segments)
   g.deleteAttribute('uv')
   return tag(g, layer)

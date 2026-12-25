@@ -3,7 +3,7 @@
 /* Hay sitio para los dos paneles laterales; si no, son hojas inferiores (ver state/layout.ts). */
 @custom-variant studio (@media (width >= 900px) and (height >= 560px) and ((width >= 1200px) or (orientation: landscape)));
 @custom-variant max-studio (@media (width < 900px) or (height < 560px) or ((width < 1200px) and (orientation: portrait)));
-@custom-variant roomy (@media (width >= 1500px) and (height >= 560px));
+@custom-variant roomy (@media (width >= 1600px) and (height >= 560px));
 /* Móvil apaisado: apenas hay alto para la escena y una hoja. */
 @custom-variant short (@media (height < 560px));
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));

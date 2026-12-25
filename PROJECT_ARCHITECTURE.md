@@ -54,6 +54,8 @@ Editar: `setDesign(design)` → `syncEcoState` conserva plantas y balance de agu
 
 - `state/layout.ts` decide si los paneles son laterales u hojas. Su condición es la contraria de la variante `studio` de `styles.css`: hay que cambiar las dos a la vez. `short` es para alturas de menos de 560 px.
 - `ui/focus.ts`: `useFocusReturn` lleva el foco a un panel cuando desaparece el control que lo tenía.
+- `state/quality.ts`: calidad elegida y detección de dibujo por software. `graphics/shared/detail.ts` la lleva a los constructores de mallas; cambiarla monta otra escena.
+- `graphics/pace/`: `FullPace` mide y ajusta resolución y sombras (`tuner.ts`, sin Three); `LightPace` dibuja a demanda. Quien pinte en el lienzo algo que no es la vista debe marcar `pace.repaint`.
 - `graphics/framing.ts`: encuadre del recipiente, común a la cámara y a las miniaturas.
 
 ## Riego y suelo

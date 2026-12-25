@@ -1,6 +1,6 @@
-import { OrbitControls, PerformanceMonitor } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ComponentRef, type Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type Ref } from 'react'
 import { MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Spherical, Vector3, type Material, type WebGLRenderer } from 'three'
 import { clamp } from '@/core/math'
 import { CONTAINERS } from '@/domain/containers'
@@ -8,9 +8,14 @@ import { useEditor } from '@/state/editor'
 import { isDialogOpen, isTextOrRange } from '@/state/keys'
 import { hasSheet, useLayout } from '@/state/layout'
 import { useProjects } from '@/state/projects'
+import { qualityOf, useQuality } from '@/state/quality'
 import { getEco, getSceneLight, useStudio } from '@/state/studio'
 import { DioramaScene } from './DioramaScene'
 import { FOV, frame } from './framing'
+import { setFloraSway } from './elements'
+import { FullPace } from './pace/FullPace'
+import { LightPace } from './pace/LightPace'
+import { detail } from './shared/detail'
 import { Snapshots } from './Snapshots'
 
 export interface SceneHandle {
@@ -38,7 +43,7 @@ const ORBIT_KEYS: Record<string, readonly [number, number, number]> = {
 /** Dirección de la vista inicial: ligeramente elevada y girada, como quien mira sobre una mesa. */
 const VIEW = new Vector3(0.32, 0.3, 1).normalize()
 
-function CameraRig({ handle }: { handle: Ref<SceneHandle> }) {
+function CameraRig({ handle, still }: { handle: Ref<SceneHandle>; still: boolean }) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
@@ -143,8 +148,8 @@ function CameraRig({ handle }: { handle: Ref<SceneHandle> }) {
   }
 
   return (
-    <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.07} minDistance={DISTANCE[0]} maxDistance={DISTANCE[1]}
-      minPolarAngle={POLAR[0]} maxPolarAngle={POLAR[1]} onChange={keepTargetNear} autoRotate={(observing || welcoming) && !REDUCED_MOTION.matches} autoRotateSpeed={0.25} />
+    <OrbitControls ref={controls} makeDefault enableDamping={!still} dampingFactor={0.07} minDistance={DISTANCE[0]} maxDistance={DISTANCE[1]}
+      minPolarAngle={POLAR[0]} maxPolarAngle={POLAR[1]} onChange={keepTargetNear} autoRotate={(observing || welcoming) && !still && !REDUCED_MOTION.matches} autoRotateSpeed={0.25} />
   )
 }
 
@@ -187,13 +192,35 @@ function FirstFrames({ onReady }: { onReady: () => void }) {
   return null
 }
 
-export default function DioramaCanvas({ ref, onReady }: { ref?: Ref<SceneHandle>; onReady: () => void }) {
+interface CanvasProps {
+  ref?: Ref<SceneHandle>
+  /** `false` mientras se prepara otra escena, al cambiar de calidad. */
+  onReady: (ready: boolean) => void
+}
+
+/** El suavizado de bordes y el detalle se fijan al crear el lienzo: cambiar de calidad monta otro. */
+export default function DioramaCanvas({ ref, onReady }: CanvasProps) {
+  const light = useQuality(qualityOf) === 'light'
+  return <QualityCanvas key={String(light)} ref={ref} light={light} onReady={onReady} />
+}
+
+function QualityCanvas({ ref, light, onReady }: CanvasProps & { light: boolean }) {
   const design = useStudio((s) => s.design)
   const theme = useStudio((s) => s.theme)
   const [warm, setWarm] = useState(false)
-  const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio, 1.75))
+  const [ratio] = useState(() => Math.min(window.devicePixelRatio, 1.75))
+  // En el estado y no en el lienzo: al volver a pintarse, React Three Fiber repone la que reciba aquí.
+  const [tuned, setTuned] = useState(ratio)
+  // Antes que los efectos de la escena, que es donde se construyen las mallas.
+  useLayoutEffect(() => {
+    detail.light = light
+    // La brisa obligaría a dibujar sin parar.
+    setFloraSway(light ? 0 : 1)
+    onReady(false)
+  }, [light, onReady])
+  const shown = useCallback(() => onReady(true), [onReady])
   return (
-    <Canvas className="absolute! inset-0" dpr={dpr} shadows={{ type: PCFShadowMap }} camera={{ fov: FOV, near: 0.1, far: 80, position: [2.4, 3.4, 8] }}
+    <Canvas className="absolute! inset-0" dpr={tuned} shadows={{ type: PCFShadowMap }} camera={{ fov: FOV, near: 0.1, far: 80, position: [2.4, 3.4, 8] }}
       onPointerMissed={() => {
         const editor = useEditor.getState()
         if (editor.tool.kind === 'select') editor.select(null)
@@ -203,17 +230,17 @@ export default function DioramaCanvas({ ref, onReady }: { ref?: Ref<SceneHandle>
         three.gl.domElement.ariaLabel = 'Terrario en 3D. Con las flechas gira y con más y menos se acerca o se aleja, si no hay nada seleccionado.'
         if (import.meta.env.DEV) Object.assign(window, { __three: three })
       }}
-      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}>
+      gl={{ antialias: !light, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}>
       {warm ? (
         <>
           <Snapshots />
-          <FirstFrames onReady={onReady} />
-          <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))} />
+          <FirstFrames onReady={shown} />
+          {light ? <LightPace /> : <FullPace ratio={ratio} onRatio={setTuned} />}
         </>
       ) : (
         <Warmup onDone={() => setWarm(true)} />
       )}
-      <CameraRig handle={ref ?? null} />
+      <CameraRig handle={ref ?? null} still={light} />
       <DioramaScene design={design} getEco={getEco} getLight={getSceneLight} theme={theme} />
     </Canvas>
   )

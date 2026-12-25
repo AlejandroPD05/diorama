@@ -10,6 +10,7 @@ import { ContainerShape } from './ContainerShape'
 import { Icon } from './Icon'
 import { ModePicker } from './modes/ModePicker'
 import { ImportButton } from './projects/ImportButton'
+import { SoftwareNotice } from './quality/SoftwareNotice'
 
 const KINDS = Object.keys(CONTAINERS) as ContainerKind[]
 const option = 'flex min-h-14 w-full items-center gap-3 rounded-lg px-5 py-3 text-left text-[18px] font-bold active:translate-y-px'
@@ -40,6 +41,7 @@ export function Welcome({ onOpenProjects }: { onOpenProjects: () => void }) {
         <p data-rise className="mt-5 max-w-[26rem] font-serif text-[22px] leading-snug text-muted">
           Construye un bosque bajo cristal y mira cómo el agua, la luz y las plantas se las arreglan entre ellas.
         </p>
+        <SoftwareNotice />
         <div className="mt-9 grid max-w-[24rem] grid-cols-1 gap-2.5">
           {shared && (
             <button type="button" autoFocus onClick={openShared} className={`${option} bg-forest text-on-forest hover:opacity-90`}>

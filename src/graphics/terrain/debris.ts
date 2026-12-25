@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { fbm2, valueNoise2 } from '@/core/math'
 import { createRng, hash32, type Rng } from '@/core/rng'
 import { CONTAINERS, isInside } from '@/domain/containers'
+import { detail } from '../shared/detail'
 import { smoothSurface, surfaceNormalAt, type GroundDesign } from './terrainGeometry'
 
 export interface PondZone { x: number; z: number; radius: number }
@@ -142,6 +143,8 @@ export function buildDebris(design: GroundDesign, seed: number, ponds: readonly 
   const scale = new Vector3()
   const color = new Color()
   return (Object.entries(recipes()) as [DebrisKind, Scatter][]).map(([kind, r], order) => {
+    // Las migas de tierra son lo más numeroso y lo que menos se echa en falta.
+    if (detail.light && kind === 'crumbs') r.count = 0
     const rng = createRng(hash32(seed, 5501 + order))
     const mesh = new InstancedMesh(r.geometry, materials[kind], r.count)
     let n = 0

@@ -1,6 +1,6 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { startAutosave, useProjects } from '@/state/projects'
 import { fileName } from '@/persistence/file'
 import { useEditor } from '@/state/editor'
@@ -60,7 +60,6 @@ export function App() {
 
   const [ready, setReady] = useState(false)
   const [broken, setBroken] = useState(false)
-  const onReady = useCallback(() => setReady(true), [])
 
   const photograph = async () => {
     const photo = await scene.current?.photograph()
@@ -122,7 +121,7 @@ export function App() {
     <main className="relative h-full">
       <SceneBoundary onError={() => setBroken(true)}>
         <Suspense>
-          <DioramaCanvas ref={scene} onReady={onReady} />
+          <DioramaCanvas ref={scene} onReady={setReady} />
         </Suspense>
         <p role="status" className={`pointer-events-none absolute inset-0 grid place-items-center bg-paper font-serif text-xl text-muted italic transition-opacity duration-700 ${ready ? 'opacity-0' : ''}`}>
           {ready ? '' : 'Preparando el terrario…'}

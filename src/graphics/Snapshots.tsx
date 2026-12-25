@@ -4,6 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { provideThumbnail } from '@/state/projects'
 import { useStudio } from '@/state/studio'
 import { FOV, frame } from './framing'
+import { pace } from './pace/signal'
 
 const WIDTH = 240
 const HEIGHT = 180
@@ -24,6 +25,7 @@ export function Snapshots() {
       view.lookAt(target)
       gl.render(scene, view)
       if (overlay) overlay.visible = true
+      pace.repaint = true
       const canvas = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT })
       const context = canvas.getContext('2d')
       if (!context) return undefined

@@ -4,6 +4,7 @@ import type { DirectionalLight, HemisphereLight } from 'three'
 import type { GetSceneLight, SceneProps } from '../contracts'
 import { lerp, smoothstep } from '@/core/math'
 import { CONTAINERS } from '@/domain/containers'
+import { detail } from '../shared/detail'
 import { stage, studio } from '../shared/studio'
 import { StudioEnvironment } from './environment'
 import { createSkySample, sampleSky, skyElevation, solarPhase, type SkySample } from './sky'
@@ -102,7 +103,7 @@ export function SceneLighting({ design, getLight }: Pick<SceneProps, 'design'> &
       <directionalLight
         ref={sun}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={detail.light ? [1024, 1024] : [2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.022}
         shadow-radius={3.2}

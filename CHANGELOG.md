@@ -1,5 +1,18 @@
 # DIORAMA — Registro de cambios
 
+## 1.3.0 — Fluidez (2026-12-25)
+
+### Añadido
+- La bienvenida avisa si el navegador no usa la tarjeta gráfica y explica cómo activarla en Brave, Chrome, Edge, Opera y Firefox.
+- Calidad de la imagen: automática, alta o ligera, en la barra superior.
+- Calidad ligera: un tercio de los mechones de musgo, malla más sencilla, sin brisa ni inercia de la cámara, y solo dibuja cuando hay algo nuevo que ver.
+
+### Cambiado
+- La calidad automática baja resolución y sombras por pasos si el equipo no llega a 45 imágenes por segundo, vuelve a subir si le sobra, y pasa a ligera si ni así se mueve.
+
+### Corregido
+- Con la aceleración por hardware desactivada la aplicación iba a un fotograma por segundo, sin decir por qué.
+
 ## 1.2.0 — Problemas conocidos (2026-12-25)
 
 ### Añadido

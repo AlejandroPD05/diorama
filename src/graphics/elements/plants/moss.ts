@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { clamp01, lerp, smoothstep, valueNoise2 } from '@/core/math'
+import { mossThinning } from '@/graphics/shared/detail'
 import { isInside } from '@/domain/containers'
 import { chance, emitFree } from '../core/emit'
 import { GOLDEN, type PlantBuilder } from './context'
@@ -61,9 +62,10 @@ export const buildMoss: PlantBuilder = (c) => {
       c.mat.set(1 + r * sectors + s, x, seat(x, z) + lift, z, vigor.yellow, vigor.brown, 0.35 + 0.65 * l)
     }
   }
-  const count = Math.min(MAX_TUFTS, Math.ceil((R / SPACING) ** 2))
+  const thin = mossThinning()
+  const count = Math.min(MAX_TUFTS, Math.ceil((R / SPACING) ** 2)) / thin.every
   const spacing = Math.max(SPACING, R / Math.sqrt(count))
-  const frondLength = lerp(0.036, 0.056, Math.min(1, c.el.scale)) * lerp(0.7, 1, clamp01(c.v.size * 1.6)) * lerp(1, 0.74, dry)
+  const frondLength = thin.size * lerp(0.036, 0.056, Math.min(1, c.el.scale)) * lerp(0.7, 1, clamp01(c.v.size * 1.6)) * lerp(1, 0.74, dry)
   for (let i = 0; i < count; i++) {
     const j1 = chance(seed, i, 1), j2 = chance(seed, i, 2)
     const r = spacing * Math.sqrt(i + 0.5) + (j1 - 0.5) * spacing * 1.6
